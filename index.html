@@ -461,6 +461,12 @@ html.nzLocked,html.nzLocked body{overflow:hidden}
 .acuNota{font-size:12px;color:var(--muted);margin:4px 0 20px}
 @media (max-width:900px){.acuGrid{grid-template-columns:1fr}}
 @media print{#nzAcu{position:static;overflow:visible}.acuHb{display:none}body.nzAcuPrint>*:not(#nzAcu){display:none!important}}
+.nzDiaBtn{display:flex;width:100%;align-items:center;gap:8px;background:none;border:0;border-radius:6px;padding:6px 8px;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.nzDiaBtn:hover{background:var(--hover)}.nzDiaBtn.on{background:var(--sel);font-weight:700}
+.nzDiaBtn .c{margin-left:auto;font-size:11px;color:var(--muted)}
+.nzDiaVolta{color:var(--warn-ink);font-weight:700}
+.nzDiaVazio{padding:6px 8px;font-size:12px;color:var(--muted)}
+#banner[data-nz]{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -493,7 +499,7 @@ html.nzLocked,html.nzLocked body{overflow:hidden}
       <span class="spacer"></span>
       <div class="utils">
         <button class="btn ghost ibtn" id="btnFile" title="Carregar planilha (.xlsx) — também aceita arrastar e soltar" aria-label="Carregar planilha"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m0 0L8 8m4-4 4 4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>
-        <input type="file" id="fileIn" accept=".xlsx,.xlsm" multiple hidden>
+        <input type="file" id="fileIn" accept=".xlsx,.xlsm" multiple hidden><button class="btn ghost ibtn" id="btnHtmls" hidden title="Importar HTMLs salvos de dias anteriores (viram dias salvos no seletor de dia)" aria-label="Importar HTMLs salvos"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h6l2 2h8v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13l3 3 3-3"/></svg></button><input type="file" id="htmlIn" accept=".html,.htm" multiple hidden>
         <button class="btn ghost ibtn" id="btnSave" title="Salvar uma cópia deste painel com os dados atuais" aria-label="Salvar HTML"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg></button>
         <button class="btn ghost ibtn" id="btnFolder" title="Conectar uma pasta do computador (acompanha a planilha)" aria-label="Conectar pasta"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></button>
         <button class="btn ghost ibtn" id="btnReauth" hidden aria-label="Reautorizar pasta"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg></button>
@@ -4050,11 +4056,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     Object.assign(PERFIL, data);
     aplicarPerfil();
+    await Promise.all([carregarConfig(), listarDias()]);
     await carregar(true);
   }
   function aplicarPerfil() {
     const up = !!PERFIL.pode_atualizar;
-    ['#btnFile', '#btnFolder', '#btnSave'].forEach(s => { const e = $(s); if (e) e.hidden = !up; });
+    ['#btnFile', '#btnFolder', '#btnSave', '#btnHtmls'].forEach(s => { const e = $(s); if (e) e.hidden = !up; });
     if (!up) { ['#btnReauth', '#btnRefresh'].forEach(s => $(s).hidden = true); $('#autoChk').closest('label').style.display = 'none'; }
     const conta = $('#btnConta'); conta.hidden = false; conta.title = 'Conectado como ' + PERFIL.email + (up ? ' (pode atualizar)' : '') + ' · clique para sair';
     $('#btnSenha').hidden = false; $('#btnAcu').hidden = false;
@@ -4062,6 +4069,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   $('#btnConta').onclick = () => { if (confirm('Sair do painel?' + (PERFIL.email ? '\n' + PERFIL.email : ''))) sair(); };
   $('#btnSenha').onclick = abrirSenha;
   $('#btnAcu').onclick = () => abrirAcu();
+  $('#btnHtmls').onclick = () => $('#htmlIn').click();
+  $('#htmlIn').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await importarHtmls(f); };
 
   /* ---------- baixar a base online ---------- */
   function b64Bytes(s) { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u; }
@@ -4099,7 +4108,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     } catch (e) { msg('Não foi possível carregar o painel: ' + errTxt(e), { retry: true, sair: true }); }
   }
   function iniciar(seed) {
-    delete seed.congelado; delete seed.filtros;
+    delete seed.congelado; delete seed.filtros; completar(seed);
     hideGate();
     nzInit(seed); started = true;
     if (document.getElementById('rzFrame')) applyTheme('light'); // como no arquivo original: o Painel Diretoria abre no tema claro
@@ -4108,7 +4117,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (PERFIL.pode_atualizar) { initServer().then(ok => { if (!ok) restoreFolder(); }); setTimeout(fecharDias, 4000); }
   }
   function aplicarNova(seed) { // nova base chegou enquanto o painel está aberto
-    delete seed.congelado; delete seed.filtros;
+    delete seed.congelado; delete seed.filtros; completar(seed);
+    if (SNAP) { LIVE = seed; return; } // vendo um dia salvo: a base nova fica para quando voltar
     if (seed.feira && seed.feira.c) setFeira(seed.feira);
     if (seed.recHist) recMergeHist(seed.recHist);
     setDataset(seed, true); refreshHeaderInfo(); updateSrcInfo();
@@ -4124,6 +4134,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     pollBusy = true;
     try {
       const info = await getInfo();
+      listarDias();
       if (info && (!ENVIO || info.id > ENVIO.id)) {
         if (manual || Date.now() - lastDown >= MIN_BAIXA) await puxarNova(info);
         else { NOVO = info; updateSrcInfo(); }
@@ -4146,7 +4157,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   const origBuild = window.buildFrom;
   window.buildFrom = async function (pool, cds) {
     const manual = force; force = false;
+    if (SNAP) voltarAtual(true);
     const ok = await origBuild(pool, cds);
+    if (ok && DS && completar(DS)) { setDataset(DS, true); refreshHeaderInfo(); }
+    if (ok) guardarPadroes();
     if (ok && PERFIL.pode_atualizar) {
       if (!started) { started = true; hideGate(); refreshHeaderInfo(); if (window.rzBoot) window.rzBoot(); }
       agendarEnvio(manual);
@@ -4166,7 +4180,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return url.slice(url.indexOf(',') + 1);
   }
   async function enviar() {
-    if (!DS || !PERFIL.pode_atualizar) return;
+    if (!DS || !PERFIL.pode_atualizar || SNAP) return;
     if (publishing) { pendingPub = true; return; }
     publishing = true; pubTimer = null; updateSrcInfo();
     try {
@@ -4200,6 +4214,131 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (pendingPub) { pendingPub = false; agendarEnvio(true); }
     }
   }
+
+  /* ============ Padrões do painel (mapa de CDs e HC) ============ */
+  let CFG = {};
+  async function carregarConfig() { try { const { data, error } = await sb.rpc('producao_dia_config'); if (!error && data) CFG = data; } catch (e) { } }
+  const clone = o => JSON.parse(JSON.stringify(o));
+  function completar(seed) { // base sem mapa de CDs ou sem HC (planilha sem essas abas): usa o último padrão guardado
+    let mudou = false;
+    if (!(seed.cds && seed.cds.length) && CFG.cds && CFG.cds.length) { seed.cds = clone(CFG.cds); mudou = true; }
+    if (!(seed.hc && seed.hc.length) && CFG.hc && CFG.hc.length) { seed.hc = clone(CFG.hc); mudou = true; }
+    return mudou;
+  }
+  async function guardarPadroes() { // a planilha trouxe mapa de CDs ou HC novos: vira o novo padrão
+    if (!PERFIL.pode_atualizar || !DS) return;
+    for (const k of ['cds', 'hc']) {
+      const v = DS[k]; if (!(v && v.length)) continue;
+      if (JSON.stringify(v) === JSON.stringify(CFG[k] || null)) continue;
+      const { error } = await sb.rpc('producao_dia_salvar_config', { p_chave: k, p_valor: v });
+      if (!error) CFG[k] = clone(v);
+    }
+  }
+
+  /* ============ Dias salvos: o dia como ficou no fechamento (igual ao HTML salvo do dia) ============ */
+  const BUCKET = 'producao-dia';
+  let DIAS = [], SNAP = null, LIVE = null, LIVE_F = null;
+  const caminhoDia = d => 'dias/' + d + '.json.gz';
+  async function token() { const { data } = await sb.auth.getSession(); return data && data.session ? data.session.access_token : ''; }
+  async function listarDias() { try { const { data, error } = await sb.rpc('producao_dia_dias_salvos'); if (!error) DIAS = data || []; } catch (e) { } }
+  async function gzipBlob(txt) { return await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).blob(); }
+  async function subirDia(dia, obj, origem, substituir) {
+    const gz = await gzipBlob(JSON.stringify(obj));
+    const r = await fetch(SB_URL + '/storage/v1/object/' + BUCKET + '/' + caminhoDia(dia), { method: 'POST', headers: { authorization: 'Bearer ' + await token(), apikey: SB_KEY, 'content-type': 'application/gzip', 'x-upsert': 'true', 'cache-control': 'no-cache' }, body: gz });
+    if (!r.ok) { let m = ''; try { m = (await r.json()).message || ''; } catch (e) { } throw new Error('não consegui guardar o dia ' + fDia(dia) + (m ? ' (' + m + ')' : '')); }
+    const { data, error } = await sb.rpc('producao_dia_registrar_dia', { p_dia: dia, p_bytes: gz.size, p_origem: origem, p_meta: { pedidos: obj.rows ? obj.rows.length : 0, dataRelatorio: obj.meta && obj.meta.dataRelatorio, ultimoPedido: obj.meta && obj.meta.ultimoPedido }, p_substituir: !!substituir });
+    if (error) throw error;
+    try { await idb.set('snap-' + dia, null); } catch (e) { }
+    return data;
+  }
+  async function baixarDia(dia) {
+    const info = DIAS.find(x => x.dia === dia), ver = info ? info.salvo_em : '';
+    try { const c = await idb.get('snap-' + dia); if (c && c.ver === ver && c.seed) return c.seed; } catch (e) { }
+    const r = await fetch(SB_URL + '/storage/v1/object/authenticated/' + BUCKET + '/' + caminhoDia(dia) + '?v=' + encodeURIComponent(ver), { headers: { authorization: 'Bearer ' + await token(), apikey: SB_KEY } });
+    if (!r.ok) throw new Error('o dia ' + fDia(dia) + ' não está disponível');
+    const seed = JSON.parse(await new Response((await r.blob()).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+    setTimeout(() => idb.set('snap-' + dia, { ver, seed }).catch(() => { }), 300);
+    return seed;
+  }
+  function bannerDia() {
+    const b = $('#banner');
+    if (!SNAP) { if (b.dataset.nz) { b.hidden = true; b.replaceChildren(); delete b.dataset.nz; } return; }
+    const info = DIAS.find(x => x.dia === SNAP.dia) || {};
+    b.dataset.nz = '1'; b.hidden = false;
+    b.replaceChildren(h('span', null, '📂 Você está vendo o dia ', h('b', null, fDia(SNAP.dia) + ' · ' + wdOf(SNAP.dia)), ' como ficou salvo' + (info.origem === 'html_salvo' ? ' no HTML do dia' : ' no fechamento') + (SNAP.seed.salvoEm ? ' (' + fDT(SNAP.seed.salvoEm) + ')' : '') + '. Os números não mudam com as atualizações. '),
+      h('button', { class: 'linkbtn', onclick: () => voltarAtual() }, '← Voltar à base atual'));
+  }
+  async function abrirDia(dia) {
+    $('#ddPanel').hidden = true; $('#ddBtn').setAttribute('aria-expanded', 'false');
+    if (SNAP && SNAP.dia === dia) return;
+    loading(true, 'Abrindo o dia ' + fDia(dia) + '…');
+    try {
+      const seed = await baixarDia(dia);
+      delete seed.congelado; completar(seed);
+      if (!SNAP) { LIVE = DS; LIVE_F = { dias: new Set(F.dias), all: F.allDias }; }
+      if (seed.feira && seed.feira.c) setFeira(seed.feira);
+      SNAP = { dia, seed };
+      setDataset(seed, false);
+      if (seed.dias.includes(dia)) { F.dias = new Set([dia]); F.allDias = false; }
+      render(); refreshHeaderInfo(); updateSrcInfo(); bannerDia(); window.scrollTo(0, 0);
+    } catch (e) { toast('Não foi possível abrir o dia: ' + errTxt(e), true); }
+    finally { loading(false); }
+  }
+  function voltarAtual(semRender) {
+    if (!SNAP) return;
+    SNAP = null; bannerDia();
+    if (LIVE) { if (LIVE.feira && LIVE.feira.c) setFeira(LIVE.feira); setDataset(LIVE, false); if (LIVE_F) { F.dias = new Set([...LIVE_F.dias].filter(d => LIVE.dias.includes(d))); F.allDias = LIVE_F.all; if (!F.dias.size && !F.allDias) F.dias = new Set([defDay(LIVE)]); } }
+    LIVE = null; LIVE_F = null;
+    if (!semRender) { render(); refreshHeaderInfo(); updateSrcInfo(); }
+  }
+  /* seletor de dia: lista também os dias salvos */
+  const origRenderFilters = window.renderFilters;
+  window.renderFilters = function () {
+    origRenderFilters.apply(this, arguments);
+    if (!started && !SNAP) return;
+    const panel = $('#ddPanel'); if (!panel) return;
+    const sec = [h('hr'), h('div', { class: 'ddhead' }, h('span', null, 'Dias salvos (como no fechamento)'), h('span', null, ''))];
+    if (SNAP) sec.push(h('button', { class: 'nzDiaBtn nzDiaVolta', onclick: () => voltarAtual() }, '← Base atual (ao vivo)'));
+    if (!DIAS.length) sec.push(h('div', { class: 'nzDiaVazio' }, PERFIL.pode_atualizar ? 'Nenhum dia salvo ainda. Use o botão de importar HTMLs salvos.' : 'Nenhum dia salvo ainda.'));
+    DIAS.forEach(x => sec.push(h('button', { class: 'nzDiaBtn' + (SNAP && SNAP.dia === x.dia ? ' on' : ''), title: (x.origem === 'html_salvo' ? 'Do HTML salvo' : 'Salvo no fechamento') + ' · ' + fDT(Date.parse(x.salvo_em)), onclick: () => abrirDia(x.dia) }, fDia(x.dia) + ' · ' + wdOf(x.dia), h('span', { class: 'c' }, x.origem === 'html_salvo' ? 'HTML' : 'fech.'))));
+    panel.append(...sec);
+    if (SNAP) $('#ddLbl').textContent = 'Dia salvo: ' + fDia(SNAP.dia) + ' ' + wdOf(SNAP.dia);
+  };
+
+  /* importar os HTMLs salvos (quem atualiza) */
+  async function lerHtmlSalvo(f) {
+    let s = await f.text();
+    if (s.indexOf('id="seed"') < 0) {
+      const m = s.match(/<script type="text\/plain" id="pk">([\s\S]*?)<\/script>/);
+      if (!m) throw new Error(f.name + ' não é um HTML salvo do painel');
+      s = await new Response(new Blob([b64Bytes(m[1].trim())]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+    }
+    const m2 = s.match(/<script id="seed" type="application\/json">([\s\S]*?)<\/script>/);
+    if (!m2) throw new Error(f.name + ' não tem os dados do painel');
+    const seed = JSON.parse(m2[1].replace(/<\\\//g, '</'));
+    if (!seed.rows || !seed.dias) throw new Error(f.name + ' não tem pedidos');
+    const fd = seed.filtros && seed.filtros.dias && seed.filtros.dias.length === 1 ? seed.filtros.dias[0] : null;
+    const nm = f.name.match(/(\d{2})-(\d{2})-(\d{4})/);
+    const dia = fd || (nm ? nm[3] + '-' + nm[2] + '-' + nm[1] : null);
+    if (!dia) throw new Error('não consegui saber o dia de ' + f.name);
+    delete seed.congelado;
+    return { dia, seed };
+  }
+  async function importarHtmls(files) {
+    files = [...files].filter(f => /\.html?$/i.test(f.name));
+    if (!files.length) return;
+    let ok = 0; const erros = [];
+    for (let i = 0; i < files.length; i++) {
+      loading(true, 'Importando HTMLs salvos… ' + (i + 1) + ' de ' + files.length);
+      await new Promise(r => setTimeout(r, 30));
+      try { const { dia, seed } = await lerHtmlSalvo(files[i]); await subirDia(dia, seed, 'html_salvo', true); ok++; }
+      catch (e) { erros.push(errTxt(e)); }
+    }
+    loading(false);
+    await listarDias(); if (DS) renderFilters();
+    toast(fInt(ok) + (ok === 1 ? ' dia importado' : ' dias importados') + (erros.length ? '. Não importei: ' + erros.join('; ') : '.'), !!erros.length);
+  }
+  window.nzImportar = importarHtmls;
 
   /* ============ Acumulado do mês (fechamentos diários) ============ */
   const ACU_CDS = ['Teresina', 'Timon', 'Imperatriz', 'Castanhal', 'Fortaleza', 'Natal', 'Campina Grande', 'Jaboatão', 'Marechal', 'Feira de Santana'];
@@ -4381,7 +4520,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return out;
   }
   async function fecharDias() {
-    if (fechando || !DS || !PERFIL.pode_atualizar) return;
+    if (fechando || !DS || !PERFIL.pode_atualizar || SNAP || !(DS.cds && DS.cds.length)) return;
     const agora = new Date(); if (agora.getHours() < 7) return;
     fechando = true;
     try {
@@ -4397,6 +4536,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const r = await sb.rpc('producao_dia_fechar_dia', { p_dia: d, p_cds: cds, p_refazer: false });
         if (r.error) throw r.error;
         if (r.data && r.data.gravado) { ACU.carregado = 0; toast('Fechamento de ' + fDia(d) + ' gravado no acumulado do mês.'); }
+        if (!DIAS.some(x => x.dia === d)) {
+          try { const snap = Object.assign({}, DS, { recHist: REC_HIST, feira: feiraExport(), salvoEm: Date.now(), filtros: { view: 'prod', dias: [d] } }); await subirDia(d, snap, 'painel', false); await listarDias(); if (DS) renderFilters(); }
+          catch (e) { console.warn('dia salvo', e); }
+        }
       }
     } catch (e) { console.warn('fechamento', e); }
     finally { fechando = false; }
