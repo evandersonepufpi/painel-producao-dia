@@ -4098,6 +4098,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
+  const VERSAO = '20261224182756';
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
   const PARTE = 900000;           // tamanho de cada parte enviada (múltiplo de 4)
   const MIN_AUTO = 5 * 60e3;      // envio automático no máximo a cada 30 min (o botão de atualizar envia na hora)
@@ -4326,6 +4327,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       const sig = assinatura();
       let resumo = null; try { resumo = snapResumo(); } catch (e) { console.warn('resumo', e); }
+      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); } catch (e) { console.warn('abertos', e); } }
       const payload = Object.assign({}, DS, { recHist: REC_HIST, feira: feiraExport(), salvoEm: Date.now() });
       delete payload.congelado; delete payload.filtros;
       const txt = JSON.stringify(payload);
@@ -4691,6 +4693,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     return out.cds.ALL ? out : null;
   }
+  /* pedidos em aberto do dia (status 01 a 04) e composição caixa fechada × fracionada por CD, para o app de celular */
+  function abertosResumo(dia, cds) {
+    const D = DS, di = D.dias.indexOf(dia); if (di < 0) return null;
+    const CP = typeof compByPed === 'function' ? compByPed() : null, cmp = {}, lista = [];
+    const soma = (k, a, open) => { const t = cmp[k] || (cmp[k] = { dq: 0, dc: 0, aq: 0, ac: 0 }); t.dq += a[0]; t.dc += a[1]; if (open) { t.aq += a[0]; t.ac += a[1]; } };
+    for (const r of D.rows) {
+      const open = r[4] >= 1 && r[4] <= 4; // a produzir = status 01 a 04, de qualquer dia (como no card do painel)
+      if (!open && (r[1] !== di || r[4] === 99)) continue;
+      const cd = (EMP[r[2]] && EMP[r[2]].cd) || '', a = CP && CP.get(r[0]), doDia = r[1] === di && r[4] !== 99;
+      if (a && a[0] > 0) { if (doDia) { soma('ALL', a, false); soma(cd, a, false); } if (open) { const t1 = cmp.ALL || (cmp.ALL = { dq: 0, dc: 0, aq: 0, ac: 0 }), t2 = cmp[cd] || (cmp[cd] = { dq: 0, dc: 0, aq: 0, ac: 0 }); t1.aq += a[0]; t1.ac += a[1]; t2.aq += a[0]; t2.ac += a[1]; } }
+      if (open) lista.push([r[0], cd, fLibG(r[14]), D.clientes[r[13]] || '', r[6], Math.round(r[8] * 100) / 100, r[4], saldoPed(r), a && a[0] > 0 ? Math.round(a[1] / a[0] * 1000) / 10 : null]);
+    }
+    Object.keys(cmp).forEach(k => { const t = cmp[k], c = cds[k]; if (!c) return; c.cxDem = t.dq ? Math.round(t.dc / t.dq * 1000) / 10 : null; c.cxAb = t.aq ? Math.round(t.ac / t.aq * 1000) / 10 : null; });
+    lista.sort((x, y) => y[5] - x[5]);
+    return lista;
+  }
   async function fecharDias() {
     if (fechando || !DS || !PERFIL.pode_atualizar || SNAP || !(DS.cds && DS.cds.length)) return;
     const agora = new Date(); if (agora.getHours() < 7) return;
@@ -4734,8 +4752,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!temPasta) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => { force = true; connectFolder(); } }, ' · Conectar a pasta “Operação diária” para enviar sozinho'));
       else if (travada) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => $('#btnReauth').click() }, ' · Autorizar a pasta para voltar a enviar'));
     }
+    if (versaoNova) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => location.reload() }, ' · Há uma versão nova do painel: recarregar'));
     if (NOVO) el.append(h('button', { class: 'linkbtn nzNovo', onclick: () => window.nzPuxar() }, ' · Nova atualização de ' + fDT(Date.parse(NOVO.criado_em)).slice(-5) + ': carregar agora'));
   };
+
+  /* versão nova do painel publicada: avisa para recarregar */
+  let versaoNova = false;
+  async function checarVersao() {
+    if (versaoNova || !/^https:/.test(location.protocol)) return;
+    try { const r = await fetch('versao.txt?' + Date.now(), { cache: 'no-store' }); if (!r.ok) return; const v = (await r.text()).trim(); if (v && v !== VERSAO) { versaoNova = true; updateSrcInfo(); } } catch (e) { }
+  }
+  setInterval(checarVersao, 10 * 60e3); setTimeout(checarVersao, 60e3);
 
   /* no celular: atalho para o app de celular */
   function avisoCelular() {
