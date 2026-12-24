@@ -4098,7 +4098,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
-  const VERSAO = '20261224184117';
+  const VERSAO = '20261224184654';
+  const EMBUTIDO = /[?&]resumo=1\b/.test(location.search) && window.parent !== window; // aberto escondido pelo app de celular para montar o resumo do dia
+  const avisarApp = o => { if (EMBUTIDO) try { window.parent.postMessage(Object.assign({ nzResumo: true }, o), location.origin); } catch (e) { } };
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
   const PARTE = 900000;           // tamanho de cada parte enviada (múltiplo de 4)
   const MIN_AUTO = 5 * 60e3;      // envio automático no máximo a cada 30 min (o botão de atualizar envia na hora)
@@ -4131,6 +4133,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   /* ---------- tela de entrada ---------- */
   function panel(id) { ['#gLogin', '#gMsg', '#gSenha'].forEach(s => G$(s).hidden = s !== id); gate.hidden = false; document.documentElement.classList.add('nzLocked'); }
   function msg(txt, opts) {
+    if (EMBUTIDO && opts && (opts.sair || opts.retry || opts.up)) avisarApp({ ok: false, motivo: txt });
     opts = opts || {}; panel('#gMsg');
     G$('#gMsgTxt').textContent = txt;
     G$('#gBar').hidden = opts.pct == null; if (opts.pct != null) G$('#gBar i').style.width = Math.round(opts.pct * 100) + '%';
@@ -4253,23 +4256,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     hideGate();
     nzInit(seed); started = true;
     if (document.getElementById('rzFrame') || CEL.matches) applyTheme('light'); // Painel Diretoria e celular: tema claro
+    if (EMBUTIDO) { updateSrcInfo(); setTimeout(() => completarResumo(true), 300); return; }
     if (window.rzBoot) window.rzBoot();
     updateSrcInfo();
-    if (PERFIL.pode_atualizar) { initServer().then(ok => { if (!ok) restoreFolder(); }); setTimeout(fecharDias, 4000); setTimeout(completarResumo, 6000); }
+    if (PERFIL.pode_atualizar) { initServer().then(ok => { if (!ok) restoreFolder(); }); setTimeout(fecharDias, 4000); [6000, 30000, 120000].forEach(t => setTimeout(completarResumo, t)); }
   }
   const temResumo = e => !!(e && e.meta && e.meta.resumo && e.meta.resumo.cds && e.meta.resumo.abertos_gz);
-  let resumoTentado = 0;
-  async function completarResumo() { // base online sem o resumo do app de celular: quem atualiza calcula e grava, sem reenviar a base
-    if (!PERFIL.pode_atualizar || !ENVIO || temResumo(ENVIO) || SNAP || publishing || busy || resumoTentado === ENVIO.id) return;
-    resumoTentado = ENVIO.id;
+  let resumoOk = 0, resumoRodando = false;
+  async function completarResumo(forcar) { // base online sem o resumo do app de celular: quem atualiza calcula e grava, sem reenviar a base
+    if (!ENVIO) return avisarApp({ ok: false, motivo: 'sem base' });
+    if (temResumo(ENVIO)) return avisarApp({ ok: true, ja: true, dia: ENVIO.meta.resumo.dia });
+    if (!PERFIL.pode_atualizar) return avisarApp({ ok: false, motivo: 'sem permissão' });
+    if (resumoRodando || resumoOk === ENVIO.id || SNAP) return;
+    if (!forcar && (publishing || busy)) { setTimeout(completarResumo, 15000); return; }
+    resumoRodando = true;
     try {
-      const resumo = snapResumo(); if (!resumo) return;
+      const resumo = snapResumo(); if (!resumo) throw new Error('não consegui ler os cards');
       const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab));
       const r = await sb.rpc('producao_dia_salvar_resumo', { p_envio: ENVIO.id, p_resumo: resumo });
       if (r.error) throw r.error;
-      ENVIO.meta = Object.assign({}, ENVIO.meta, { resumo });
-      toast('App de celular atualizado com os números de ' + resumo.dia.slice(8, 10) + '/' + resumo.dia.slice(5, 7) + '.');
-    } catch (e) { console.warn('resumo do celular', e); }
+      resumoOk = ENVIO.id; ENVIO.meta = Object.assign({}, ENVIO.meta, { resumo });
+      if (!EMBUTIDO) toast('App de celular atualizado com os números de ' + resumo.dia.slice(8, 10) + '/' + resumo.dia.slice(5, 7) + '.');
+      avisarApp({ ok: true, dia: resumo.dia });
+    } catch (e) { console.warn('resumo do celular', e); avisarApp({ ok: false, motivo: errTxt(e) }); }
+    finally { resumoRodando = false; }
   }
   function aplicarNova(seed) { // nova base chegou enquanto o painel está aberto
     delete seed.congelado; delete seed.filtros; completar(seed);
@@ -4285,6 +4295,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     toast('Painel atualizado com a base enviada às ' + fDT(Date.parse(info.criado_em)).slice(-5) + '.');
   }
   async function poll(manual) {
+    if (started && PERFIL.pode_atualizar && ENVIO && !temResumo(ENVIO) && !EMBUTIDO) completarResumo();
     if (!started || pollBusy || publishing || busy || (document.hidden && !manual)) return;
     pollBusy = true;
     try {
@@ -4812,7 +4823,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   (async () => {
     msg('Abrindo…');
     const { data } = await sb.auth.getSession();
-    if (data && data.session) afterLogin(); else { panel('#gLogin'); G$('#gEmail').focus(); }
+    if (data && data.session) afterLogin(); else { avisarApp({ ok: false, motivo: 'login' }); panel('#gLogin'); G$('#gEmail').focus(); }
   })();
 })();
 

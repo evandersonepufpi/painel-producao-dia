@@ -311,7 +311,7 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
   async function depoisDoLogin() {
     const { data, error } = await sb.rpc('producao_dia_perfil');
     if (error || !data) { await sb.auth.signOut(); return mostrarGate('Este e-mail não tem acesso ao painel. Fale com o Evanderson.'); }
-    $('who').textContent = data.email || '';
+    $('who').textContent = data.email || ''; S.perfil = data;
     $('gate').hidden = true; $('app').hidden = false;
     await carregar(true);
   }
@@ -332,19 +332,36 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
       const dias = {};
       (f.data || []).forEach(x => { (dias[x.dia] = dias[x.dia] || { fechado: true, cds: {} }).cds[x.cd] = x.dados; });
       if (res) dias[res.dia] = { fechado: false, cds: res.cds, seg: res.seg || null, em: res.em };
-      const novo = !S.info || !info || S.info.id !== info.id;
+      const novo = !S.info || !info || S.info.id !== info.id || (!!res !== !!S.res);
       S.info = info; S.dias = dias; S.res = res;
       if (res && res.abertos_gz && S.abId !== info.id) { try { S.ab = await gunzipB64(res.abertos_gz); S.abId = info.id; } catch (e) { S.ab = null; } }
       if (!res) { S.ab = null; S.abId = null; }
       const lista = Object.keys(dias).sort().reverse();
       if (!S.dia || !dias[S.dia] || (novo && res)) S.dia = res ? res.dia : lista[0] || null;
       montarDias(lista); cabecalho();
+      if (!res && info) prepararHoje(info);
       if (novo || primeira) desenhar();
       if (!primeira && novo) toast('Números atualizados.');
     } catch (e) {
       if (/acesso negado|JWT|401/i.test(errTxt(e))) { await sb.auth.signOut(); mostrarGate('Sua sessão terminou. Entre de novo.'); }
       else toast('Não consegui atualizar agora: ' + errTxt(e));
     } finally { S.carregando = false; $('btnRef').classList.remove('spin'); }
+  }
+  /* base online sem os números do app: quem atualiza monta o resumo abrindo o painel escondido */
+  function prepararHoje(info) {
+    const chave = 'nzc-prep-' + info.id;
+    if (!S.perfil || !S.perfil.pode_atualizar || S.preparando || sessionStorage.getItem(chave)) return;
+    sessionStorage.setItem(chave, '1'); S.preparando = true;
+    const fr = document.createElement('iframe');
+    fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
+    fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;border:0;opacity:0;pointer-events:none';
+    let fim = false;
+    const acabar = ok => { if (fim) return; fim = true; S.preparando = false; removeEventListener('message', ouvir); setTimeout(() => fr.remove(), 500); if (ok) carregar(false); else desenhar(); };
+    const ouvir = e => { if (e.origin !== location.origin || !e.data || !e.data.nzResumo) return; acabar(!!e.data.ok); };
+    addEventListener('message', ouvir);
+    setTimeout(() => acabar(false), 150000);
+    fr.src = '../?resumo=1&v=' + Date.now();
+    document.body.appendChild(fr);
   }
   function cabecalho() {
     const i = S.info, m = i && i.meta || {};
@@ -354,7 +371,7 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
   }
   function montarDias(lista) {
     const h = hoje();
-    $('selDia').innerHTML = lista.map(d => '<option value="' + d + '"' + (d === S.dia ? ' selected' : '') + '>' + (d === h ? 'Hoje, ' : '') + fD(d) + ' ' + wd(d) + (S.dias[d].fechado ? ' · fechado' : ' · em andamento') + '</option>').join('') || '<option>Sem dias</option>';
+    $('selDia').innerHTML = lista.map(d => '<option value="' + d + '"' + (d === S.dia ? ' selected' : '') + '>' + (d === h ? 'Hoje, ' : '') + fD(d) + ' ' + wd(d) + '' + '</option>').join('') || '<option>Sem dias</option>';
   }
 
   /* ---------- desenho ---------- */
@@ -385,9 +402,8 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
     const k = kDe(dia, S.cd), ehHoje = S.dia === hoje();
     document.querySelectorAll('#segG button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === S.g));
     let html = '<div class="where"><h2>' + (S.cd === 'ALL' ? 'Nazária' : esc(S.cd)) + '<span>' + (S.g !== 'all' ? SEGN[S.g] + ' · ' : '') + (S.cd === 'ALL' ? 'Todos os CDs · ' : 'CD · ') + (ehHoje ? 'hoje, ' : '') + fD(S.dia) + ' ' + wd(S.dia) + '</span></h2>' +
-      (dia.fechado ? '<span class="live f"><i></i>Dia fechado</span>' : '<span class="live"><i></i>Ao vivo</span>') + '</div>';
-    if (S.g !== 'all' && !temSeg(dia)) html += '<div class="aviso">Globo e Não Globo ficam disponíveis para o dia em andamento. Neste dia fechado, os números são de todos os clientes.</div>';
-    if (!S.res) html += '<div class="aviso">Os números de hoje aparecem aqui logo depois do próximo envio da planilha pelo painel do computador. Abaixo, o último dia fechado.</div>';
+      (dia.fechado ? '' : '<span class="live"><i></i>Ao vivo</span>') + '</div>';
+    if (S.preparando) html += '<div class="aviso" id="prep">Atualizando os números de hoje…</div>';
     if (!k) { box.innerHTML = html + '<div class="load">Sem pedidos deste CD no dia.</div>'; montarLista(); return; }
     const rs = S.rs, V = (u, r) => rs ? '<span class="rs">R$</span>' + N(r) : N(u) + '<small>unid.</small>';
     const [tx, bg, cor] = st(k.ns);
