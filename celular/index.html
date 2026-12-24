@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light only" id="metaCS">
 <meta name="theme-color" content="#FFFFFF" id="metaTheme">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -17,9 +18,9 @@
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 <title>Produção do Dia · Logística Nazária</title>
 <style>
-:root{--navy:#000B44;--orange:#FF7415;--red:#E0352B;--amber:#F08A1C;--green:#14A06A;
+:root{color-scheme:light only;--navy:#000B44;--orange:#FF7415;--red:#E0352B;--amber:#F08A1C;--green:#14A06A;
   --bg:#F5F6FA;--card:#FFFFFF;--line:#E6E8F0;--ink:#2E3040;--muted:#7B7E8C;--title:#000B44;--soft:#EEF0F7;--osoft:#FFF1E6;--oink:#8A3D0B;--shadow:0 1px 2px rgba(0,11,68,.05),0 8px 24px rgba(0,11,68,.06);--head:#FFFFFF;--wm:.07}
-[data-theme="escuro"]{--bg:#060B26;--card:#0F1638;--line:#1E2754;--ink:#D4D8EA;--muted:#8F95B5;--title:#FFFFFF;--soft:#18214D;--osoft:rgba(255,116,21,.14);--oink:#FFB27A;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);--head:#000B44;--wm:.06}
+[data-theme="escuro"]{color-scheme:dark;--bg:#060B26;--card:#0F1638;--line:#1E2754;--ink:#D4D8EA;--muted:#8F95B5;--title:#FFFFFF;--soft:#18214D;--osoft:rgba(255,116,21,.14);--oink:#FFB27A;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25);--head:#000B44;--wm:.06}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.35;-webkit-text-size-adjust:100%;transition:background .3s}
 button,input,select{font:inherit;color:inherit}
@@ -291,6 +292,7 @@ rect.cl{fill:var(--orange)}rect.cf{fill:var(--navy)}[data-theme="escuro"] rect.c
     $('icoTema').innerHTML = ICO[S.tema];
     const lg = S.tema === 'escuro' ? 'logo.png' : 'logo-claro.png'; $('hLogo').src = lg; $('gLogo').src = lg;
     $('metaTheme').content = S.tema === 'escuro' ? '#000B44' : '#FFFFFF';
+    $('metaCS').content = S.tema === 'escuro' ? 'dark' : 'light only';
   }
   $('btnTema').onclick = () => { S.tema = S.tema === 'escuro' ? 'claro' : 'escuro'; ls('nzc-tema', S.tema); aplicarTema(); };
   aplicarTema();
