@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light only">
+<meta name="theme-color" content="#000B44">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Produção Dia">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>Produção do Dia · Logística Nazária</title>
+<style>
+:root{--navy:#000B44;--orange:#FF7415;--bg:#F7F7F7;--ink:#4D4D4F;--muted:#7A7C85;--line:#E4E6EE;--card:#fff;--red:#D92D20;--amber:#E8590C;--green:#12925B;--soft:#EEF0F7;--osoft:#FFF1E6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:15px;line-height:1.35;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;cursor:pointer}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+/* topo */
+header{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 14px;border-bottom:3px solid var(--orange)}
+.hrow{display:flex;align-items:center;gap:12px}
+.hrow img{height:34px;width:auto}
+.htx{flex:1;min-width:0}
+.htx h1{margin:0;font-size:18px;font-weight:700;letter-spacing:-.01em}
+.htx p{margin:2px 0 0;font-size:12px;color:#C9CDE0;line-height:1.35}
+.ibtn{width:38px;height:38px;border-radius:10px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);display:grid;place-items:center;color:#fff;flex:none}
+.ibtn svg{width:19px;height:19px}
+.ibtn.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+/* controles */
+.ctl{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 16px 10px;display:flex;gap:10px;align-items:center;box-shadow:0 1px 0 var(--line)}
+.sel{flex:1;min-width:0;position:relative}
+.sel select{appearance:none;-webkit-appearance:none;width:100%;height:40px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--navy);font:600 14px/1 inherit;font-family:inherit;padding:0 34px 0 12px}
+.sel::after{content:"";position:absolute;right:13px;top:16px;width:7px;height:7px;border-right:2px solid var(--navy);border-bottom:2px solid var(--navy);transform:rotate(45deg);pointer-events:none}
+.seg{display:flex;background:#fff;border:1px solid var(--line);border-radius:10px;padding:3px;flex:none}
+.seg button{border:0;background:none;height:32px;padding:0 14px;border-radius:7px;font-weight:700;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+main{padding:6px 16px calc(96px + env(safe-area-inset-bottom))}
+.where{display:flex;align-items:baseline;gap:8px;margin:10px 2px 12px}
+.where b{font-size:22px;color:var(--orange);letter-spacing:-.01em}
+.where span{font-size:13px;color:var(--muted)}
+.aviso{background:var(--osoft);border:1px solid #FFD2B0;color:#7A3300;border-radius:10px;padding:9px 12px;font-size:13px;margin:4px 0 12px}
+/* cards */
+.card{background:var(--card);border-radius:14px;padding:14px 16px 15px;margin-bottom:12px;box-shadow:0 1px 2px rgba(0,11,68,.06),0 4px 14px rgba(0,11,68,.04);border:1px solid #EDEEF3;position:relative;overflow:hidden}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--navy)}
+.card.hot::before{background:var(--orange)}
+.lab{font-size:11.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.val{font-size:32px;font-weight:700;color:var(--navy);letter-spacing:-.02em;line-height:1.1;margin-top:4px;white-space:nowrap}
+.val small{font-size:14px;font-weight:600;color:var(--muted);margin-left:4px;letter-spacing:0}
+.val .rs{font-size:18px;color:var(--orange);margin-right:4px;font-weight:700}
+.sub{font-size:13px;color:var(--ink);margin-top:4px}
+.sub b{color:var(--navy)}
+.saldo{margin-top:12px;background:var(--osoft);border-radius:10px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.saldo .l{font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:#9A4A12}
+.saldo .v{font-size:20px;font-weight:700;color:var(--orange);white-space:nowrap}
+.saldo .v small{font-size:12px;color:#9A4A12;font-weight:600;margin-left:3px}
+.saldo .p{text-align:right;font-size:12px;color:#7A3300;line-height:1.4;white-space:nowrap}
+.bar{height:6px;border-radius:6px;background:var(--soft);margin-top:12px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12px;font-weight:600;background:var(--soft);color:var(--navy);border-radius:999px;padding:3px 10px}
+.chip.o{background:var(--osoft);color:#7A3300}
+/* nível de serviço */
+.nsw{display:flex;align-items:center;gap:14px;margin-top:6px}
+.nsw svg{width:128px;height:76px;flex:none}
+.nsv{font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1;white-space:nowrap}
+.badge{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:3px 10px;margin-top:6px}
+.nsx{font-size:12.5px;color:var(--ink);margin-top:6px}
+.nota{font-size:11.5px;color:var(--muted);margin-top:8px}
+/* CD flutuante */
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:20;display:flex;align-items:center;gap:10px;background:var(--navy);color:#fff;border:0;border-radius:999px;padding:12px 18px 12px 14px;box-shadow:0 8px 24px rgba(0,11,68,.35);font-weight:700;font-size:15px;max-width:calc(100vw - 32px)}
+.fab .pin{width:26px;height:26px;border-radius:50%;background:var(--orange);display:grid;place-items:center;flex:none}
+.fab .pin svg{width:14px;height:14px}
+.fab .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fab .car{width:8px;height:8px;border-right:2px solid #fff;border-bottom:2px solid #fff;transform:rotate(-135deg);margin:4px 2px 0 4px;flex:none}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,11,68,.38);z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:31;background:#fff;border-radius:18px 18px 0 0;padding:8px 0 calc(10px + env(safe-area-inset-bottom));transform:translateY(105%);visibility:hidden;transition:transform .25s cubic-bezier(.2,.8,.2,1),visibility 0s .25s;max-height:82vh;display:flex;flex-direction:column}
+.open .sheet-bg{opacity:1;pointer-events:auto}.open .sheet{transform:none;visibility:visible;transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.grab{width:40px;height:4px;border-radius:4px;background:#D5D8E3;margin:4px auto 10px}
+.sheet h3{margin:0 18px 8px;font-size:13px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.list{overflow:auto;padding:0 10px}
+.opt{width:100%;display:grid;grid-template-columns:1fr auto 64px;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:12px 10px;border-radius:10px}
+.opt+.opt{border-top:1px solid #F0F1F5}
+.opt[aria-pressed="true"]{background:var(--soft)}
+.opt .n{font-weight:700;color:var(--navy);font-size:15px}
+.opt .d{font-size:12.5px;color:var(--muted);text-align:right;white-space:nowrap}
+.opt .s{font-size:13px;font-weight:700;text-align:right;white-space:nowrap}
+/* entrada */
+.gate{min-height:100vh;min-height:100dvh;background:var(--navy);display:flex;align-items:center;justify-content:center;padding:24px}
+.gcard{width:100%;max-width:380px;background:#fff;border-radius:16px;border-top:4px solid var(--orange);padding:26px 22px 22px;box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.gcard .lg{display:block;height:64px;margin:0 auto 6px;background:var(--navy);border-radius:12px;padding:8px 14px}
+.gcard h2{margin:12px 0 4px;color:var(--navy);font-size:20px;text-align:center}
+.gcard p{margin:0 0 16px;text-align:center;font-size:13px;color:var(--muted)}
+.gcard label{display:block;font-size:12px;font-weight:700;color:var(--navy);margin:10px 0 4px}
+.gcard input{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;font:16px inherit;font-family:inherit;color:var(--navy)}
+.gcard input:focus{outline:2px solid var(--orange);border-color:transparent}
+.gbtn{width:100%;height:48px;margin-top:16px;border:0;border-radius:10px;background:var(--orange);color:#fff;font-weight:700;font-size:16px}
+.gbtn:disabled{opacity:.6}
+.gmsg{min-height:18px;margin-top:10px;font-size:13px;text-align:center;color:var(--red)}
+.load{padding:60px 0;text-align:center;color:var(--muted)}
+.menu{position:absolute;right:16px;top:calc(env(safe-area-inset-top) + 56px);background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,11,68,.25);z-index:40;min-width:200px;overflow:hidden}
+.menu button,.menu a{display:block;width:100%;border:0;background:none;text-align:left;padding:13px 16px;font-size:14px;color:var(--navy);text-decoration:none}
+.menu button+button,.menu a+button,.menu button+a{border-top:1px solid #F0F1F5}
+.menu .who{padding:12px 16px;font-size:12px;color:var(--muted);border-bottom:1px solid #F0F1F5}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));background:var(--navy);color:#fff;border-radius:12px;padding:11px 14px;font-size:13.5px;z-index:50;box-shadow:0 8px 24px rgba(0,11,68,.3);opacity:0;transform:translateY(8px);transition:.2s;pointer-events:none}
+.toast.on{opacity:1;transform:none}
+</style>
+</head>
+<body>
+<div class="gate" id="gate" hidden>
+  <form class="gcard" id="gForm" autocomplete="on">
+    <img class="lg" src="icon-192.png" alt="Logística Nazária" style="height:76px;padding:0;border-radius:14px">
+    <h2>Produção do Dia</h2>
+    <p>Entre com o seu e-mail da Nazária</p>
+    <label for="gEmail">E-mail</label><input id="gEmail" type="email" autocomplete="username" inputmode="email" required>
+    <label for="gPass">Senha</label><input id="gPass" type="password" autocomplete="current-password" required>
+    <button class="gbtn" id="gBtn" type="submit">Entrar</button>
+    <div class="gmsg" id="gMsg"></div>
+  </form>
+</div>
+
+<div id="app" hidden>
+  <header>
+    <div class="hrow">
+      <img id="logo" src="" alt="Logística Nazária">
+      <div class="htx"><h1>Produção do Dia</h1><p id="upd">Carregando…</p></div>
+      <button class="ibtn" id="btnRef" aria-label="Atualizar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 0 0-14-4M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 4m2 3v-4h-4"/></svg></button>
+      <button class="ibtn" id="btnMenu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="5" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="12" cy="19" r="1.3"/></svg></button>
+    </div>
+  </header>
+  <div class="menu" id="menu" hidden>
+    <div class="who" id="who"></div>
+    <a href="../" id="lnkPainel">Abrir o painel completo</a>
+    <button id="btnSair" type="button">Sair</button>
+  </div>
+  <div class="ctl">
+    <div class="sel"><select id="selDia" aria-label="Dia"></select></div>
+    <div class="seg" role="group" aria-label="Medida"><button id="mU" aria-pressed="true">Unid.</button><button id="mR" aria-pressed="false">R$</button></div>
+  </div>
+  <main id="main"><div class="load">Carregando os números…</div></main>
+  <button class="fab" id="fab" aria-haspopup="dialog"><span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg></span><span class="t" id="fabT">Nazária</span><span class="car"></span></button>
+  <div id="sheetWrap">
+    <div class="sheet-bg" id="sheetBg"></div>
+    <div class="sheet" role="dialog" aria-label="Escolher o CD"><div class="grab"></div><h3>Escolha o CD</h3><div class="list" id="cdList"></div></div>
+  </div>
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+(function () {
+  'use strict';
+  const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
+  const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ';
+  const CDS = ['Teresina', 'Timon', 'Imperatriz', 'Castanhal', 'Fortaleza', 'Natal', 'Campina Grande', 'Jaboatão', 'Marechal', 'Feira de Santana'];
+  const $ = id => document.getElementById(id);
+  const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'nz-producao-auth' } });
+  const S = { cd: localStorage.getItem('nzc-cd') || 'ALL', rs: localStorage.getItem('nzc-rs') === '1', dia: null, dias: {}, info: null, perfil: null, carregando: false };
+  const fI = n => n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('pt-BR');
+  const fP = (n, d = 1) => n == null || isNaN(n) ? '—' : n.toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  const fD = iso => iso.slice(8, 10) + '/' + iso.slice(5, 7);
+  const sem = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const wd = iso => sem[new Date(iso + 'T12:00:00').getDay()];
+  const hoje = () => { const n = new Date(); return n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0') + '-' + String(n.getDate()).padStart(2, '0'); };
+  const hm = t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  let tT; const toast = t => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(tT); tT = setTimeout(() => e.classList.remove('on'), 3500); };
+  const errTxt = e => (e && (e.message || e.error_description)) || String(e);
+
+  /* ---------- entrada ---------- */
+  function mostrarGate(msg) { $('app').hidden = true; $('gate').hidden = false; $('gMsg').textContent = msg || ''; }
+  $('gForm').onsubmit = async ev => {
+    ev.preventDefault(); $('gBtn').disabled = true; $('gMsg').textContent = '';
+    try {
+      const { error } = await sb.auth.signInWithPassword({ email: $('gEmail').value.trim().toLowerCase(), password: $('gPass').value });
+      if (error) throw error;
+      $('gPass').value = ''; await depoisDoLogin();
+    } catch (e) { $('gMsg').textContent = /invalid/i.test(errTxt(e)) ? 'E-mail ou senha incorretos.' : 'Não consegui entrar: ' + errTxt(e); }
+    finally { $('gBtn').disabled = false; }
+  };
+  async function depoisDoLogin() {
+    const { data, error } = await sb.rpc('producao_dia_perfil');
+    if (error || !data) { await sb.auth.signOut(); return mostrarGate('Este e-mail não tem acesso ao painel. Fale com o Evanderson.'); }
+    S.perfil = data; $('who').textContent = data.email || '';
+    $('gate').hidden = true; $('app').hidden = false;
+    await carregar(true);
+  }
+
+  /* ---------- dados ---------- */
+  async function carregar(primeira) {
+    if (S.carregando) return; S.carregando = true; $('btnRef').classList.add('spin');
+    try {
+      const r = await sb.rpc('producao_dia_info'); if (r.error) throw r.error;
+      const info = r.data || null, meta = info && info.meta || {}, res = meta.resumo;
+      const ate = hoje(), base = res && res.dia || ate, de = base.slice(0, 8) + '01';
+      const f = await sb.rpc('producao_dia_fechamentos', { p_de: de < ate ? de : ate, p_ate: ate }); if (f.error) throw f.error;
+      const dias = {};
+      (f.data || []).forEach(x => { (dias[x.dia] = dias[x.dia] || { fechado: true, cds: {} }).cds[x.cd] = x.dados; });
+      if (res && res.cds && res.cds.ALL) dias[res.dia] = { fechado: false, cds: res.cds, em: res.em };
+      const novo = !S.info || !info || S.info.id !== info.id;
+      S.info = info; S.dias = dias; S.res = res || null;
+      const lista = Object.keys(dias).sort().reverse();
+      if (!S.dia || !dias[S.dia] || (novo && res)) S.dia = res && res.cds ? res.dia : lista[0] || null;
+      montarDias(lista);
+      cabecalho();
+      desenhar();
+      if (!primeira && novo) toast('Números atualizados.');
+    } catch (e) {
+      if (/acesso negado|JWT|401/i.test(errTxt(e))) { await sb.auth.signOut(); mostrarGate('Sua sessão terminou. Entre de novo.'); }
+      else toast('Não consegui atualizar agora: ' + errTxt(e));
+    } finally { S.carregando = false; $('btnRef').classList.remove('spin'); }
+  }
+  function cabecalho() {
+    const i = S.info, m = i && i.meta || {};
+    if (!i) { $('upd').textContent = 'Nenhuma planilha enviada ainda'; return; }
+    const d = fD(new Date(i.criado_em).toLocaleDateString('sv-SE')), up = m.ultimoPedido || '';
+    $('upd').innerHTML = 'Atualizado em ' + d + ' às ' + hm(i.criado_em) + (up ? '<br>Último pedido ' + fD(up.slice(0, 10)) + ' ' + esc(up.slice(11, 16)) : '');
+  }
+  function montarDias(lista) {
+    const sel = $('selDia'), h = hoje();
+    sel.innerHTML = lista.map(d => '<option value="' + d + '"' + (d === S.dia ? ' selected' : '') + '>' + (d === h ? 'Hoje, ' : '') + fD(d) + ' ' + wd(d) + (S.dias[d].fechado ? ' · fechado' : ' · em andamento') + '</option>').join('') || '<option>Sem dias</option>';
+  }
+
+  /* ---------- desenho ---------- */
+  const gauge = v => {
+    const cor = v == null ? '#C5C8D6' : v < 90 ? 'var(--red)' : v < 96 ? 'var(--amber)' : 'var(--green)';
+    const p = Math.max(0, Math.min(100, v || 0)) / 100, a = Math.PI * (1 - p), R = 52, cx = 64, cy = 66;
+    const x = cx + R * Math.cos(a), y = cy - R * Math.sin(a);
+    return '<svg viewBox="0 0 128 76" aria-hidden="true"><path d="M12 66A52 52 0 0 1 116 66" fill="none" stroke="#ECEEF4" stroke-width="11" stroke-linecap="round"/>' +
+      (p > 0 ? '<path d="M12 66A52 52 0 0 1 ' + x.toFixed(1) + ' ' + y.toFixed(1) + '" fill="none" stroke="' + cor + '" stroke-width="11" stroke-linecap="round"/>' : '') +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + (cx + 40 * Math.cos(a)).toFixed(1) + '" y2="' + (cy - 40 * Math.sin(a)).toFixed(1) + '" stroke="var(--navy)" stroke-width="3" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="5.5" fill="var(--orange)"/></svg>';
+  };
+  const st = v => v == null ? ['—', '#E9EBF2', 'var(--muted)'] : v < 90 ? ['Crítico', '#FDE8E7', 'var(--red)'] : v < 96 ? ['Atenção', '#FFF0E3', 'var(--amber)'] : ['Bom', '#E3F5EC', 'var(--green)'];
+  const V = (u, r) => S.rs ? '<span class="rs">R$</span>' + fI(r) : fI(u) + '<small>unid.</small>';
+  function desenhar() {
+    const box = $('main'), dia = S.dias[S.dia];
+    $('mU').setAttribute('aria-pressed', !S.rs); $('mR').setAttribute('aria-pressed', S.rs);
+    $('fabT').textContent = S.cd === 'ALL' ? 'Nazária · todos os CDs' : 'CD ' + S.cd;
+    if (!dia) { box.innerHTML = '<div class="load">Ainda não há números para mostrar.</div>'; return; }
+    const k = dia.cds[S.cd];
+    let html = '<div class="where"><b>' + (S.cd === 'ALL' ? 'Nazária' : esc(S.cd)) + '</b><span>' + (S.cd === 'ALL' ? 'todos os CDs · ' : '') + fD(S.dia) + ' ' + wd(S.dia) + '</span></div>';
+    if (!S.res && S.dia === Object.keys(S.dias).sort().pop()) html += '<div class="aviso">Os números de hoje aparecem aqui depois do próximo envio da planilha pelo painel do computador. Abaixo, o último dia fechado.</div>';
+    if (!k) { box.innerHTML = html + '<div class="load">Sem pedidos deste CD no dia.</div>'; return; }
+    const dem = S.rs ? k.demR : k.dem, ab = S.rs ? k.aProdR : k.aProd, fa = S.rs ? k.fatR : k.fat;
+    const pAb = dem ? ab / dem * 100 : null, pFa = dem ? Math.min(100, fa / dem * 100) : 0;
+    html += '<section class="card"><div class="lab">Demanda do dia</div><div class="val num">' + V(k.dem, k.demR) + '</div>' +
+      '<div class="sub">' + (k.pedidos != null ? '<b class="num">' + fI(k.pedidos) + '</b> pedidos liberados no dia' : 'liberados no dia') + '</div></section>';
+    html += '<section class="card hot"><div class="lab">Total em aberto</div><div class="val num">' + V(k.aProd, k.aProdR) + '</div>' +
+      '<div class="sub">' + (k.aProdPed != null ? '<b class="num">' + fI(k.aProdPed) + '</b> pedidos a produzir' : 'a produzir') + (pAb != null ? ' · ' + fP(pAb) + '% da demanda' : '') + '</div>' +
+      (k.sd != null ? '<div class="saldo"><div><div class="l">Saldo a produzir</div><div class="v num">' + fI(k.sd) + '<small>unid.</small></div></div><div class="p num">' + (k.sdUn != null ? fP(k.sdUn) + '% unidades' : '') + (k.sdCx != null ? '<br>' + fP(k.sdCx) + '% caixa fechada' : '') + '</div></div>' : '') + '</section>';
+    html += '<section class="card"><div class="lab">Total faturado</div><div class="val num">' + V(k.fat, k.fatR) + '</div>' +
+      '<div class="sub">' + (k.fatPed != null ? '<b class="num">' + fI(k.fatPed) + '</b> pedidos faturados' : 'faturado no dia') + '</div>' +
+      (k.cortes ? '<div class="chips"><span class="chip o">Cortes ' + fI(k.cortes) + ' unid.</span></div>' : '') + '</section>';
+    const [tx, bg, cor] = st(k.ns);
+    html += '<section class="card"><div class="lab">Nível de serviço</div><div class="nsw">' + gauge(k.ns) + '<div><div class="nsv num" style="color:' + cor + '">' + fP(k.ns) + '%</div><span class="badge" style="background:' + bg + ';color:' + cor + '">' + tx + '</span></div></div>' +
+      (k.naoFat != null ? '<div class="nsx"><b class="num">' + fI(k.naoFat) + '</b> unid. da demanda ainda não faturadas</div>' : '') +
+      (S.rs ? '<div class="nota">O nível de serviço é calculado em unidades, como no painel.</div>' : '') + '</section>';
+    box.innerHTML = html;
+    montarLista();
+  }
+  function montarLista() {
+    const dia = S.dias[S.dia]; if (!dia) return;
+    const ops = ['ALL'].concat(CDS.filter(c => dia.cds[c]));
+    $('cdList').innerHTML = ops.map(c => {
+      const k = dia.cds[c] || {}, [, , cor] = st(k.ns);
+      return '<button class="opt" data-cd="' + esc(c) + '" aria-pressed="' + (c === S.cd) + '"><span class="n">' + (c === 'ALL' ? 'Nazária (todos)' : esc(c)) + '</span><span class="d num">' + (S.rs ? 'R$ ' + fI(k.demR) : fI(k.dem) + ' unid.') + '</span><span class="s num" style="color:' + cor + '">' + fP(k.ns) + '%</span></button>';
+    }).join('');
+  }
+
+  /* ---------- eventos ---------- */
+  const abrir = v => { $('sheetWrap').classList.toggle('open', v); };
+  $('fab').onclick = () => { montarLista(); abrir(true); };
+  $('sheetBg').onclick = () => abrir(false);
+  $('cdList').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; S.cd = b.dataset.cd; localStorage.setItem('nzc-cd', S.cd); abrir(false); desenhar(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('mU').onclick = () => { S.rs = false; localStorage.setItem('nzc-rs', '0'); desenhar(); };
+  $('mR').onclick = () => { S.rs = true; localStorage.setItem('nzc-rs', '1'); desenhar(); };
+  $('selDia').onchange = e => { S.dia = e.target.value; if (!S.dias[S.dia].cds[S.cd]) S.cd = 'ALL'; desenhar(); };
+  $('btnRef').onclick = () => carregar(false);
+  $('btnMenu').onclick = e => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
+  document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#menu')) $('menu').hidden = true; });
+  $('btnSair').onclick = async () => { $('menu').hidden = true; await sb.auth.signOut(); S.info = null; S.dias = {}; mostrarGate('Você saiu.'); };
+  setInterval(() => { if (!document.hidden && !$('app').hidden) carregar(false); }, 3 * 60e3);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('app').hidden) carregar(false); });
+
+  /* ---------- início ---------- */
+  $('logo').src = 'logo.png';
+  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
+  sb.auth.getSession().then(({ data }) => { if (data && data.session) depoisDoLogin().catch(e => mostrarGate('Não consegui abrir: ' + errTxt(e))); else mostrarGate(); });
+})();
+</script>
+</body>
+</html>

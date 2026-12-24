@@ -477,6 +477,9 @@ html.nzLocked,html.nzLocked body{overflow:hidden}
   html.nzFiltOpen .nzFiltBtn{background:var(--navy);color:#fff;border-color:var(--navy)}
 }
 #srcinfo .nzPasta{color:#FF7415;font-weight:700}
+#nzCelBar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#FFF1E6;border-bottom:1px solid #FFD2B0;padding:9px 12px}
+#nzCelBar a{color:#000B44;font-weight:700;text-decoration:none;font-size:14px}
+#nzCelBar button{border:0;background:none;font-size:20px;line-height:1;color:#7A3300;padding:0 4px}
 
 /* ===== Celular e notebook ===== */
 html,body{max-width:100%}
@@ -4132,7 +4135,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     G$('#gBar').hidden = opts.pct == null; if (opts.pct != null) G$('#gBar i').style.width = Math.round(opts.pct * 100) + '%';
     G$('#gMsgSair').hidden = !opts.sair; G$('#gMsgRetry').hidden = !opts.retry; G$('#gMsgUp').hidden = !opts.up;
   }
-  function hideGate() { gate.hidden = true; document.documentElement.classList.remove('nzLocked'); }
+  function hideGate() { gate.hidden = true; document.documentElement.classList.remove('nzLocked'); try { avisoCelular(); } catch (e) { } }
   function errTxt(e) {
     const m = (e && (e.message || e.error_description)) || String(e);
     if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
@@ -4322,13 +4325,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     publishing = true; pubTimer = null; updateSrcInfo();
     try {
       const sig = assinatura();
+      let resumo = null; try { resumo = snapResumo(); } catch (e) { console.warn('resumo', e); }
       const payload = Object.assign({}, DS, { recHist: REC_HIST, feira: feiraExport(), salvoEm: Date.now() });
       delete payload.congelado; delete payload.filtros;
       const txt = JSON.stringify(payload);
       const b64 = await gzipB64(txt);
       const partes = []; for (let i = 0; i < b64.length; i += PARTE) partes.push(b64.slice(i, i + PARTE));
       const f = DS.fonte || {};
-      const meta = { sig, dataRelatorio: DS.meta && DS.meta.dataRelatorio, ultimoPedido: DS.meta && DS.meta.ultimoPedido, pedidos: DS.rows.length, fonte: f.nome || null, fonteModificada: f.modificado || null, json: txt.length };
+      const meta = { sig, dataRelatorio: DS.meta && DS.meta.dataRelatorio, ultimoPedido: DS.meta && DS.meta.ultimoPedido, pedidos: DS.rows.length, fonte: f.nome || null, fonteModificada: f.modificado || null, json: txt.length, resumo };
       let r = await sb.rpc('producao_dia_iniciar', { p_partes: partes.length, p_bytes: b64.length, p_meta: meta });
       if (r.error) throw r.error;
       const id = r.data;
@@ -4647,8 +4651,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     const L = $('#kpis').innerText.split('\n').map(x => x.trim()).filter(Boolean);
     const after = lab => { const i = L.findIndex(x => x.toUpperCase() === lab); return i < 0 ? null : num(L[i + 1]); };
     const grab = re => { const t = L.join('\n').match(re); return t ? num(t[1]) : null; };
-    const iA = L.findIndex(x => x.toUpperCase() === 'A PRODUZIR'), mA = iA < 0 ? null : (L[iA + 3] || '').match(/^([\d.]+) pedidos?/);
-    return { dem: after('UNIDADES DO DIA'), demR: after('VALOR TOTAL DOS PEDIDOS'), pedidos: grab(/([\d.]+) pedidos · R\$/), aProd: after('A PRODUZIR'), aProdR: after('A PRODUZIR EM R$'), aProdPed: mA ? num(mA[1]) : (iA < 0 ? null : 0), fat: after('FATURADO'), fatR: after('FATURADO EM R$'), fatPed: grab(/([\d.]+) ped\. · R\$/), cortes: grab(/Cortes ([\d.]+) un\./), prodHC: after('PRODUTIVIDADE'), hc: grab(/HC ([\d.]+)/), ns: after('NÍVEL DE SERVIÇO'), naoFat: grab(/([\d.]+) não faturadas de/) };
+    const iA = L.findIndex(x => x.toUpperCase() === 'A PRODUZIR'), mA = iA < 0 ? null : L.slice(iA + 1, iA + 10).map(x => x.match(/^([\d.]+) pedidos?\b/)).find(Boolean);
+    return { dem: after('UNIDADES DO DIA'), demR: after('VALOR TOTAL DOS PEDIDOS'), pedidos: grab(/([\d.]+) pedidos · R\$/), aProd: after('A PRODUZIR'), aProdR: after('A PRODUZIR EM R$'), aProdPed: mA ? num(mA[1]) : (iA < 0 ? null : 0), fat: after('FATURADO'), fatR: after('FATURADO EM R$'), fatPed: grab(/([\d.]+) ped\. · R\$/), cortes: grab(/Cortes ([\d.]+) un\./), prodHC: after('PRODUTIVIDADE'), hc: grab(/HC ([\d.]+)/), ns: after('NÍVEL DE SERVIÇO'), naoFat: grab(/([\d.]+) não faturadas de/), sd: grab(/\nSALDO\n([\d.]+)/i), sdUn: grab(/\nSALDO\n[\d.]+\n([\d,]+)% unid\./i), sdCx: grab(/\nSALDO\n[\d.]+\n[^\n]*\n?([\d,]+)% cx\. fech/i) };
   }
   function snapDia(dia) { // lê os cards do painel para o dia, em cada CD (mesma leitura do Painel Diretoria)
     const salvo = { dias: new Set(F.dias), all: F.allDias, view: VIEW, g: G };
@@ -4665,6 +4669,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (salvo.view !== 'prod') setView(salvo.view); else render();
     }
     return out;
+  }
+  /* resumo do dia atual por CD, enviado junto com a base (lido pelo app de celular) */
+  function snapResumo() {
+    if (!DS || SNAP || !DS.rows || !DS.rows.length) return null;
+    const ks = ['dias', 'grupos', 'canal', 'status', 'mode', 'globo', 'tr', 'feira', 'pres', 'bk', 'card', 'allDias'];
+    const sv = {}; ks.forEach(k => { sv[k] = F[k] instanceof Set ? new Set(F[k]) : F[k]; });
+    const sG = G, sV = VIEW, dia = defDay(DS), out = { dia, cds: {}, em: Date.now() };
+    const presentes = new Set((DS.cds || []).map(c => c.cd));
+    try {
+      if (VIEW !== 'prod') $('#vProd').click();
+      ['ALL'].concat(ACU_CDS.filter(c => presentes.has(c))).forEach(cd => {
+        F.grupos = new Set(cd === 'ALL' ? [] : [cd]); F.mode = 'cd';
+        F.canal = F.status = F.globo = F.tr = F.feira = F.pres = F.bk = F.card = null;
+        F.dias = new Set([dia]); F.allDias = false; G = 'up'; render();
+        const k = lerKpisCd(); if (k.dem != null) out.cds[cd] = k;
+      });
+    } finally {
+      ks.forEach(k => { F[k] = sv[k]; }); G = sG;
+      if (sV !== 'prod') setView(sV); else render();
+    }
+    return out.cds.ALL ? out : null;
   }
   async function fecharDias() {
     if (fechando || !DS || !PERFIL.pode_atualizar || SNAP || !(DS.cds && DS.cds.length)) return;
@@ -4711,6 +4736,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     }
     if (NOVO) el.append(h('button', { class: 'linkbtn nzNovo', onclick: () => window.nzPuxar() }, ' · Nova atualização de ' + fDT(Date.parse(NOVO.criado_em)).slice(-5) + ': carregar agora'));
   };
+
+  /* no celular: atalho para o app de celular */
+  function avisoCelular() {
+    if (!CEL.matches || document.getElementById('nzCelBar') || sessionStorage.getItem('nz-celbar') === '0') return;
+    const bar = h('div', { id: 'nzCelBar' },
+      h('a', { href: 'celular/' }, '📱 Abrir a versão para celular'),
+      h('button', { type: 'button', 'aria-label': 'Fechar', onclick: () => { bar.remove(); sessionStorage.setItem('nz-celbar', '0'); } }, '×'));
+    const top = document.querySelector('header.top'); if (top) top.after(bar);
+  }
 
   /* quem atualiza: a pasta é conferida mesmo com a aba em segundo plano */
   if (typeof window.autoCheck === 'function') {
