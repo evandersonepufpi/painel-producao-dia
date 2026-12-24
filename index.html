@@ -4098,7 +4098,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
-  const VERSAO = '20261224185621';
+  const VERSAO = '20261224192852';
   const EMBUTIDO = /[?&]resumo=1\b/.test(location.search) && window.parent !== window; // aberto escondido pelo app de celular para montar o resumo do dia
   const avisarApp = o => { if (EMBUTIDO) try { window.parent.postMessage(Object.assign({ nzResumo: true }, o), location.origin); } catch (e) { } };
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
@@ -4274,6 +4274,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const resumo = snapResumo(); if (!resumo) throw new Error('não consegui ler os cards');
       const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab));
       const hr = horasResumo(resumo.dia); if (hr) resumo.horas_gz = await gzipB64(JSON.stringify(hr));
+      await garantirSessao();
       const r = await sb.rpc('producao_dia_salvar_resumo', { p_envio: ENVIO.id, p_resumo: resumo });
       if (r.error) throw r.error;
       resumoOk = ENVIO.id; ENVIO.meta = Object.assign({}, ENVIO.meta, { resumo });
@@ -4341,6 +4342,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (manual || falta <= 0) enviar();
     else { pubTimer = setTimeout(enviar, falta); updateSrcInfo(); }
   }
+  let sessaoCaiu = false;
+  async function garantirSessao() { // o login expira em 1 h e o navegador pode deixar de renovar com a aba em segundo plano
+    try {
+      let { data } = await sb.auth.getSession(); let s0 = data && data.session;
+      if (!s0 || (s0.expires_at && s0.expires_at * 1000 < Date.now() + 120e3)) { const r = await sb.auth.refreshSession(); s0 = r.data && r.data.session; }
+      sessaoCaiu = !s0; return !!s0;
+    } catch (e) { sessaoCaiu = true; return false; }
+  }
+  const semPermissao = e => /permission denied|JWT|not authorized|401|sess/i.test(errTxt(e));
   async function gzipB64(txt) {
     const gz = await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).blob();
     const url = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(r.error); r.readAsDataURL(gz); });
@@ -4361,7 +4371,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const partes = []; for (let i = 0; i < b64.length; i += PARTE) partes.push(b64.slice(i, i + PARTE));
       const f = DS.fonte || {};
       const meta = { sig, dataRelatorio: DS.meta && DS.meta.dataRelatorio, ultimoPedido: DS.meta && DS.meta.ultimoPedido, pedidos: DS.rows.length, fonte: f.nome || null, fonteModificada: f.modificado || null, json: txt.length, resumo };
+      if (!(await garantirSessao())) throw new Error('sua sessão expirou');
       let r = await sb.rpc('producao_dia_iniciar', { p_partes: partes.length, p_bytes: b64.length, p_meta: meta });
+      if (r.error && semPermissao(r.error) && await garantirSessao()) r = await sb.rpc('producao_dia_iniciar', { p_partes: partes.length, p_bytes: b64.length, p_meta: meta });
       if (r.error) throw r.error;
       const id = r.data;
       for (let i = 0; i < partes.length; i++) {
@@ -4377,7 +4389,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       toast('Link online atualizado: ' + fInt(DS.rows.length) + ' pedidos enviados.');
       setTimeout(fecharDias, 1500);
     } catch (e) {
-      toast('A planilha foi lida, mas não consegui enviar para o link online: ' + errTxt(e), true);
+      if (semPermissao(e) || sessaoCaiu) { sessaoCaiu = true; toast('Sua sessão no painel expirou. Toque em “Entrar de novo” no rodapé para enviar a planilha.', true); }
+      else toast('A planilha foi lida, mas não consegui enviar para o link online: ' + errTxt(e), true);
     } finally {
       publishing = false; delete $('#srcinfo').dataset.envio; updateSrcInfo();
       if (pendingPub) { pendingPub = false; agendarEnvio(true); }
@@ -4800,6 +4813,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       if (!temPasta) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => { force = true; connectFolder(); } }, ' · Conectar a pasta “Operação diária” para enviar sozinho'));
       else if (travada) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => $('#btnReauth').click() }, ' · Autorizar a pasta para voltar a enviar'));
     }
+    if (sessaoCaiu) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => location.reload() }, ' · Sessão expirada: entrar de novo'));
     if (versaoNova) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => location.reload() }, ' · Há uma versão nova do painel: recarregar'));
     if (NOVO) el.append(h('button', { class: 'linkbtn nzNovo', onclick: () => window.nzPuxar() }, ' · Nova atualização de ' + fDT(Date.parse(NOVO.criado_em)).slice(-5) + ': carregar agora'));
   };
