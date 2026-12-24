@@ -4298,7 +4298,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   const clone = o => JSON.parse(JSON.stringify(o));
   function completar(seed) { // base sem mapa de CDs ou sem HC (planilha sem essas abas): usa o último padrão guardado
     let mudou = false;
-    if (!(seed.cds && seed.cds.length) && CFG.cds && CFG.cds.length) { seed.cds = clone(CFG.cds); mudou = true; }
+    if (CFG.cds && CFG.cds.length) { // junta o padrão com o que a base trouxe; entradas criadas pelo próprio painel (ex.: "Marechal (13)") não contam como mapa
+      const auto = c => /\(\d+\)$/.test(String(c.filial || ''));
+      const base = (seed.cds || []).filter(c => !auto(c));
+      const m = new Map(CFG.cds.map(c => [c.cod, c]));
+      base.forEach(c => m.set(c.cod, c));
+      const novo = [...m.values()].map(c => clone(c));
+      if (JSON.stringify(novo) !== JSON.stringify(seed.cds || [])) { seed.cds = novo; mudou = true; }
+    }
     if (!(seed.hc && seed.hc.length) && CFG.hc && CFG.hc.length) { seed.hc = clone(CFG.hc); mudou = true; }
     return mudou;
   }
@@ -4306,6 +4313,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!PERFIL.pode_atualizar || !DS) return;
     for (const k of ['cds', 'hc']) {
       const v = DS[k]; if (!(v && v.length)) continue;
+      if (k === 'cds' && v.filter(c => !/\(\d+\)$/.test(String(c.filial || ''))).length < 3) continue;
       if (JSON.stringify(v) === JSON.stringify(CFG[k] || null)) continue;
       const { error } = await sb.rpc('producao_dia_salvar_config', { p_chave: k, p_valor: v });
       if (!error) CFG[k] = clone(v);
