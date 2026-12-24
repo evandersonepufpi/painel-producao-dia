@@ -476,6 +476,7 @@ html.nzLocked,html.nzLocked body{overflow:hidden}
   .nzFiltBtn.on{border-color:var(--orange);color:var(--warn-ink);background:var(--sel)}
   html.nzFiltOpen .nzFiltBtn{background:var(--navy);color:#fff;border-color:var(--navy)}
 }
+#srcinfo .nzPasta{color:#FF7415;font-weight:700}
 
 /* ===== Celular e notebook ===== */
 html,body{max-width:100%}
@@ -566,17 +567,17 @@ html,body{max-width:100%}
 @media (max-width:640px){
   .filters .fbar:nth-child(2){flex-wrap:wrap}
   #fGrupos{flex:1 1 100%;order:1}
-  .srcinfo{order:2;color:var(--muted)}
+  .srcinfo{order:2;color:var(--muted);text-align:left!important;justify-content:flex-start!important}
   .kpi{padding:11px 12px 12px}
   .kpi .l{font-size:10.5px;letter-spacing:.06em}
   .vrow{flex-direction:column;gap:2px}
   .kpi .sdline{position:static;flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin-top:6px;padding:6px 0 0;border-left:0;border-top:1px dashed var(--grid);white-space:normal;font-size:11px}
   .kpi .sdline b{font-size:13px}
-  .balloon{display:block;width:100%;margin-top:8px!important;padding:4px 8px;font-size:11px;font-weight:600;line-height:1.35;border-radius:6px}
+  .balloon{display:block;width:100%;align-self:stretch;box-sizing:border-box;margin-top:8px!important;padding:4px 8px;font-size:11px;font-weight:600;line-height:1.35;border-radius:6px}
   .balloon::before{display:none}
   .bls{display:flex;flex-wrap:wrap;gap:4px}
   .bls .balloon{width:auto;font-size:11px}
-  #rzBack{left:auto;right:10px;bottom:10px;padding:8px 12px;font-size:12px;border-radius:999px}
+  #rzBack{left:auto!important;right:10px!important;bottom:10px!important;padding:8px 13px!important;font-size:12px!important;border-radius:999px!important}
   main.wrap{padding-bottom:64px}
 }
 /* acumulado do mês no celular */
@@ -4096,9 +4097,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
   const PARTE = 900000;           // tamanho de cada parte enviada (múltiplo de 4)
-  const MIN_AUTO = 30 * 60e3;     // envio automático no máximo a cada 30 min (o botão de atualizar envia na hora)
+  const MIN_AUTO = 5 * 60e3;      // envio automático no máximo a cada 30 min (o botão de atualizar envia na hora)
   const POLL = 3 * 60e3;          // confere se há base nova a cada 3 min (consulta pequena)
-  const MIN_BAIXA = 30 * 60e3;    // baixa a base nova sozinho no máximo a cada 30 min; antes disso, mostra o aviso para carregar
+  const MIN_BAIXA = 5 * 60e3;     // baixa a base nova sozinho no máximo a cada 30 min; antes disso, mostra o aviso para carregar
   const gate = document.getElementById('nzGate');
   const CEL = window.matchMedia ? window.matchMedia('(max-width:640px)') : { matches: false };
   /* celular: botão "Filtros" que mostra/esconde os filtros secundários */
@@ -4700,11 +4701,25 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     else if (ENVIO) {
       const quem = ENVIO.criado_por ? ' por ' + ENVIO.criado_por.split('@')[0] : '';
       parts.push('☁ Base online enviada em ' + fDT(Date.parse(ENVIO.criado_em)) + quem);
-      if (pubTimer) parts.push(' · próximo envio automático em até 30 min');
+      if (pubTimer) parts.push(' · próximo envio automático em até 5 min');
     }
     if (parts.length) el.append(h('span', { class: 'nzOn' }, (el.childNodes.length ? ' · ' : '') + parts.join('')));
+    if (PERFIL && PERFIL.pode_atualizar && !SNAP && !CEL.matches) {
+      const temPasta = typeof dirHandle !== 'undefined' && dirHandle, travada = temPasta && !$('#btnReauth').hidden;
+      if (!temPasta) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => { force = true; connectFolder(); } }, ' · Conectar a pasta “Operação diária” para enviar sozinho'));
+      else if (travada) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => $('#btnReauth').click() }, ' · Autorizar a pasta para voltar a enviar'));
+    }
     if (NOVO) el.append(h('button', { class: 'linkbtn nzNovo', onclick: () => window.nzPuxar() }, ' · Nova atualização de ' + fDT(Date.parse(NOVO.criado_em)).slice(-5) + ': carregar agora'));
   };
+
+  /* quem atualiza: a pasta é conferida mesmo com a aba em segundo plano */
+  if (typeof window.autoCheck === 'function') {
+    window.autoCheck = async function () {
+      if (!$('#autoChk').checked) return;
+      if (document.hidden && !(PERFIL && PERFIL.pode_atualizar)) return;
+      try { if (serverMode) await loadServer(false); else if (dirHandle && await checkPerm(dirHandle, false)) await loadFolder(false); } catch (e) { }
+    };
+  }
 
   /* Painel Diretoria: download de cópia completa só para quem atualiza */
   const origRzDown = window.rzDownload;
