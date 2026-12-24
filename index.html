@@ -4098,7 +4098,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
-  const VERSAO = '20261224184654';
+  const VERSAO = '20261224185621';
   const EMBUTIDO = /[?&]resumo=1\b/.test(location.search) && window.parent !== window; // aberto escondido pelo app de celular para montar o resumo do dia
   const avisarApp = o => { if (EMBUTIDO) try { window.parent.postMessage(Object.assign({ nzResumo: true }, o), location.origin); } catch (e) { } };
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
@@ -4261,7 +4261,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     updateSrcInfo();
     if (PERFIL.pode_atualizar) { initServer().then(ok => { if (!ok) restoreFolder(); }); setTimeout(fecharDias, 4000); [6000, 30000, 120000].forEach(t => setTimeout(completarResumo, t)); }
   }
-  const temResumo = e => !!(e && e.meta && e.meta.resumo && e.meta.resumo.cds && e.meta.resumo.abertos_gz);
+  const temResumo = e => !!(e && e.meta && e.meta.resumo && e.meta.resumo.cds && e.meta.resumo.abertos_gz && e.meta.resumo.horas_gz);
   let resumoOk = 0, resumoRodando = false;
   async function completarResumo(forcar) { // base online sem o resumo do app de celular: quem atualiza calcula e grava, sem reenviar a base
     if (!ENVIO) return avisarApp({ ok: false, motivo: 'sem base' });
@@ -4273,6 +4273,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       const resumo = snapResumo(); if (!resumo) throw new Error('não consegui ler os cards');
       const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab));
+      const hr = horasResumo(resumo.dia); if (hr) resumo.horas_gz = await gzipB64(JSON.stringify(hr));
       const r = await sb.rpc('producao_dia_salvar_resumo', { p_envio: ENVIO.id, p_resumo: resumo });
       if (r.error) throw r.error;
       resumoOk = ENVIO.id; ENVIO.meta = Object.assign({}, ENVIO.meta, { resumo });
@@ -4352,7 +4353,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       const sig = assinatura();
       let resumo = null; try { resumo = snapResumo(); } catch (e) { console.warn('resumo', e); }
-      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); } catch (e) { console.warn('abertos', e); } }
+      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); const hr = horasResumo(resumo.dia); if (hr) resumo.horas_gz = await gzipB64(JSON.stringify(hr)); } catch (e) { console.warn('abertos', e); } }
       const payload = Object.assign({}, DS, { recHist: REC_HIST, feira: feiraExport(), salvoEm: Date.now() });
       delete payload.congelado; delete payload.filtros;
       const txt = JSON.stringify(payload);
@@ -4738,6 +4739,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     });
     lista.sort((x, y) => y[5] - x[5]);
     return lista;
+  }
+  /* pedidos hora a hora do dia (como o gráfico "Produção por hora" do painel): liberação pela hora de liberação, faturamento pela hora do faturamento */
+  function horasResumo(dia) {
+    const D = DS, di = D.dias.indexOf(dia); if (di < 0) return null;
+    const out = {}; // out[seg][cd] = [libU, libV, libN, fatU, fatV, fatN], seg: a (todos), g, n
+    const get = (sg, cd) => { const o = out[sg] || (out[sg] = {}); return o[cd] || (o[cd] = [0, 0, 0, 0, 0, 0].map(() => new Array(24).fill(0))); };
+    for (const r of D.rows) {
+      const libOk = r[1] === di && r[14] >= 0, fatOk = r[12] >= 0 && r[16] === di; if (!libOk && !fatOk) continue;
+      const cd = (EMP[r[2]] && EMP[r[2]].cd) || '', gl = r[15] === 1 ? 'g' : 'n';
+      for (const [sg, c] of [['a', 'ALL'], ['a', cd], [gl, 'ALL'], [gl, cd]]) {
+        const t = get(sg, c);
+        if (libOk) { const hh = Math.floor((r[14] % 1440) / 60); t[0][hh] += r[6]; t[1][hh] += r[8]; t[2][hh]++; }
+        if (fatOk) { const hh = r[12]; t[3][hh] += r[7]; t[4][hh] += r[8]; t[5][hh]++; }
+      }
+    }
+    Object.values(out).forEach(o => Object.values(o).forEach(t => { t[1] = t[1].map(v => Math.round(v)); t[4] = t[4].map(v => Math.round(v)); }));
+    return out;
   }
   async function fecharDias() {
     if (fechando || !DS || !PERFIL.pode_atualizar || SNAP || !(DS.cds && DS.cds.length)) return;

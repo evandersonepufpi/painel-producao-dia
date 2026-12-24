@@ -1,5 +1,5 @@
 /* App Produção do Dia: guarda só a "casca" do app (esta pasta). Os números nunca são guardados aqui. */
-const CACHE = 'nz-cel-v5';
+const CACHE = 'nz-cel-v6';
 const CASCA = ['./', './index.html', './supabase.js', './manifest.webmanifest', './icon-192.png', './apple-touch-icon.png', './logo.png', './logo-claro.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(CASCA)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
