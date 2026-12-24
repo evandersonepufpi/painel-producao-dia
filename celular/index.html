@@ -375,19 +375,19 @@ rect.cl{fill:var(--orange)}rect.cf{fill:var(--navy)}[data-theme="escuro"] rect.c
     } finally { S.carregando = false; $('btnRef').classList.remove('spin'); }
   }
   /* base online sem os números do app: quem atualiza monta o resumo abrindo o painel escondido */
-  function prepararHoje(info) {
-    const chave = 'nzc-prep2-' + info.id;
-    if (!S.perfil || !S.perfil.pode_atualizar || S.preparando || sessionStorage.getItem(chave)) return;
-    sessionStorage.setItem(chave, '1'); S.preparando = true;
+  function prepararHoje(info, forcar) {
+    const chave = 'nzc-prep3-' + info.id, ult = +(sessionStorage.getItem(chave) || 0);
+    if (!S.perfil || !S.perfil.pode_atualizar || S.preparando || (!forcar && Date.now() - ult < 90e3)) return;
+    sessionStorage.setItem(chave, String(Date.now())); S.preparando = true; S.prepErro = ''; if (S.aba === 'hora') desenhar();
     const fr = document.createElement('iframe');
     fr.setAttribute('aria-hidden', 'true'); fr.tabIndex = -1;
     fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:1280px;height:800px;border:0;opacity:0;pointer-events:none';
     let fim = false;
-    const acabar = ok => { if (fim) return; fim = true; S.preparando = false; removeEventListener('message', ouvir); setTimeout(() => fr.remove(), 500); if (ok) carregar(false); else desenhar(); };
-    const ouvir = e => { if (e.origin !== location.origin || !e.data || !e.data.nzResumo) return; acabar(!!e.data.ok); };
+    const acabar = (ok, mot, rec) => { if (fim) return; fim = true; S.preparando = false; S.prepErro = ok ? '' : (mot || 'tempo esgotado'); removeEventListener('message', ouvir); setTimeout(() => fr.remove(), 500); if (ok || rec) carregar(false).then(desenhar); else desenhar(); };
+    const ouvir = e => { if (e.origin !== location.origin || !e.data || !e.data.nzResumo) return; acabar(!!e.data.ok && !e.data.ja, e.data.ja ? 'o painel ainda não tinha as horas' : e.data.motivo, !!e.data.ja); };
     addEventListener('message', ouvir);
     setTimeout(() => acabar(false), 150000);
-    fr.src = '../?resumo=1&v=' + Date.now();
+    fr.src = '../index.html?resumo=1&v=' + Date.now();
     document.body.appendChild(fr);
   }
   function cabecalho() {
@@ -475,7 +475,12 @@ rect.cl{fill:var(--orange)}rect.cf{fill:var(--navy)}[data-theme="escuro"] rect.c
     $('fabT').textContent = S.cd === 'ALL' ? 'Nazária · todos os CDs' : 'CD ' + S.cd;
     let html = '<div class="where"><h2>Pedido hora a hora<span>' + (S.cd === 'ALL' ? 'Nazária · todos os CDs' : 'CD ' + esc(S.cd)) + (S.g !== 'all' ? ' · ' + SEGN[S.g] : '') + ' · ' + fD(S.dia || hoje()) + '</span></h2>' + (dia && !dia.fechado ? '<span class="live"><i></i>Ao vivo</span>' : '') + '</div>';
     const t = dia && !dia.fechado && S.hr && S.hr[S.g === 'all' ? 'a' : S.g] && S.hr[S.g === 'all' ? 'a' : S.g][S.cd];
-    if (!t) { box.innerHTML = html + (S.preparando ? '<div class="aviso">Atualizando os números de hoje…</div>' : '<div class="load">Sem dados por hora para este dia.</div>'); montarLista(); return; }
+    if (!t) {
+      const podeMontar = dia && !dia.fechado && S.perfil && S.perfil.pode_atualizar && S.info;
+      box.innerHTML = html + (S.preparando ? '<div class="load">Montando as horas de hoje…</div>' : '<div class="load">Sem dados por hora para este dia.' + (podeMontar ? '<br><button class="btnw" id="montarH" style="max-width:260px">Montar agora</button>' + (S.prepErro ? '<div style="font-size:11.5px;margin-top:8px">Última tentativa: ' + esc(S.prepErro) + '</div>' : '') : '') + '</div>');
+      const mb = $('montarH'); if (mb) mb.onclick = () => prepararHoje(S.info, true);
+      montarLista(); return;
+    }
     const L = S.rs ? t[1] : t[0], Fa = S.rs ? t[4] : t[3], Ln = t[2], Fn = t[5], mL = S.hm !== 'fat', mF = S.hm !== 'lib';
     const sum = a => a.reduce((x, y) => x + y, 0), fv = v => S.rs ? fRc(v) : fI(v) + ' unid.';
     let h0 = 23, h1 = 0; for (let i = 0; i < 24; i++) if ((mL && L[i]) || (mF && Fa[i])) { h0 = Math.min(h0, i); h1 = Math.max(h1, i); }

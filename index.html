@@ -4098,7 +4098,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
-  const VERSAO = '20261224192852';
+  const VERSAO = '20261224194014';
   const EMBUTIDO = /[?&]resumo=1\b/.test(location.search) && window.parent !== window; // aberto escondido pelo app de celular para montar o resumo do dia
   const avisarApp = o => { if (EMBUTIDO) try { window.parent.postMessage(Object.assign({ nzResumo: true }, o), location.origin); } catch (e) { } };
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
@@ -4363,7 +4363,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       const sig = assinatura();
       let resumo = null; try { resumo = snapResumo(); } catch (e) { console.warn('resumo', e); }
-      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); const hr = horasResumo(resumo.dia); if (hr) resumo.horas_gz = await gzipB64(JSON.stringify(hr)); } catch (e) { console.warn('abertos', e); } }
+      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); } catch (e) { console.warn('abertos', e); } try { const hr = horasResumo(resumo.dia); if (hr) resumo.horas_gz = await gzipB64(JSON.stringify(hr)); } catch (e) { console.warn('horas', e); } }
       const payload = Object.assign({}, DS, { recHist: REC_HIST, feira: feiraExport(), salvoEm: Date.now() });
       delete payload.congelado; delete payload.filtros;
       const txt = JSON.stringify(payload);
@@ -4763,8 +4763,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const cd = (EMP[r[2]] && EMP[r[2]].cd) || '', gl = r[15] === 1 ? 'g' : 'n';
       for (const [sg, c] of [['a', 'ALL'], ['a', cd], [gl, 'ALL'], [gl, cd]]) {
         const t = get(sg, c);
-        if (libOk) { const hh = Math.floor((r[14] % 1440) / 60); t[0][hh] += r[6]; t[1][hh] += r[8]; t[2][hh]++; }
-        if (fatOk) { const hh = r[12]; t[3][hh] += r[7]; t[4][hh] += r[8]; t[5][hh]++; }
+        if (libOk) { const hh = Math.floor((r[14] % 1440) / 60); if (hh >= 0 && hh < 24) { t[0][hh] += r[6] || 0; t[1][hh] += r[8] || 0; t[2][hh]++; } }
+        if (fatOk && r[12] >= 0 && r[12] < 24) { const hh = Math.floor(r[12]); t[3][hh] += r[7] || 0; t[4][hh] += r[8] || 0; t[5][hh]++; }
       }
     }
     Object.values(out).forEach(o => Object.values(o).forEach(t => { t[1] = t[1].map(v => Math.round(v)); t[4] = t[4].map(v => Math.round(v)); }));
@@ -4814,7 +4814,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       else if (travada) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => $('#btnReauth').click() }, ' · Autorizar a pasta para voltar a enviar'));
     }
     if (sessaoCaiu) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => location.reload() }, ' · Sessão expirada: entrar de novo'));
-    if (versaoNova) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => location.reload() }, ' · Há uma versão nova do painel: recarregar'));
+    if (versaoNova) el.append(h('button', { class: 'linkbtn nzPasta', onclick: () => location.replace(location.pathname + '?v=' + Date.now()) }, ' · Há uma versão nova do painel: recarregar'));
     if (NOVO) el.append(h('button', { class: 'linkbtn nzNovo', onclick: () => window.nzPuxar() }, ' · Nova atualização de ' + fDT(Date.parse(NOVO.criado_em)).slice(-5) + ': carregar agora'));
   };
 
