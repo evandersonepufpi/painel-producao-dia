@@ -42,7 +42,7 @@ header{background:var(--head);padding:calc(env(safe-area-inset-top) + 10px) 16px
 .ibtn svg{width:18px;height:18px}
 .ibtn.spin svg{animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 /* controles */
-.ctl{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 16px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
+.ctl{flex-wrap:wrap;position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:10px 16px;display:flex;gap:8px;align-items:center;border-bottom:1px solid var(--line)}
 .sel{flex:1;min-width:0;position:relative}
 .sel select{appearance:none;-webkit-appearance:none;width:100%;height:40px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--title);font-weight:600;font-size:14px;padding:0 32px 0 12px}
 .sel::after{content:"";position:absolute;right:13px;top:15px;width:7px;height:7px;border-right:2px solid var(--title);border-bottom:2px solid var(--title);transform:rotate(45deg);pointer-events:none}
@@ -50,6 +50,14 @@ header{background:var(--head);padding:calc(env(safe-area-inset-top) + 10px) 16px
 .seg button{border:0;background:none;height:32px;padding:0 13px;border-radius:8px;font-weight:700;font-size:13px;color:var(--muted);transition:.2s}
 .seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
 [data-theme="escuro"] .seg button[aria-pressed="true"]{background:var(--orange)}
+#segG{width:100%;flex:1 1 100%}#segG button{flex:1}
+.tap{cursor:pointer;position:relative}.tap .mais{position:absolute;right:14px;top:14px;font-size:12px;font-weight:700;color:var(--orange);display:flex;align-items:center;gap:4px}
+.vol{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:12px 10px;border:0;background:none;width:100%;text-align:left;border-radius:12px}
+.vol+.vol{border-top:1px solid var(--line)}
+.vol .n{font-weight:700;color:var(--title);font-size:15px}.vol .v{font-weight:700;color:var(--title);font-size:15px;text-align:right;white-space:nowrap}
+.vol .s{font-size:12px;color:var(--muted)}.vol .s2{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.vol .b{grid-column:1/-1;height:6px;border-radius:6px;background:var(--soft);overflow:hidden;margin-top:6px}.vol .b i{display:block;height:100%;background:var(--orange);width:0;transition:width .9s cubic-bezier(.2,.8,.2,1)}
+.vol[aria-pressed="true"]{background:var(--soft)}
 main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
 .where{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:14px 2px 12px}
 .where h2{margin:0;font-size:24px;color:var(--orange);letter-spacing:-.02em;line-height:1.1}
@@ -205,12 +213,17 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
   <div class="ctl">
     <div class="sel"><select id="selDia" aria-label="Dia"></select></div>
     <div class="seg" role="group" aria-label="Medida"><button id="mU" aria-pressed="true">Unid.</button><button id="mR" aria-pressed="false">R$</button></div>
+    <div class="seg" id="segG" role="group" aria-label="Clientes"><button data-g="all" aria-pressed="true">Todos</button><button data-g="g" aria-pressed="false">Globo</button><button data-g="n" aria-pressed="false">Não Globo</button></div>
   </div>
   <main id="main"><div class="load">Carregando os números…</div></main>
   <button class="fab" id="fab" aria-haspopup="dialog"><span class="pin"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.4"/></svg></span><span class="t" id="fabT">Nazária</span><span class="car"></span></button>
   <div id="sheetWrap">
     <div class="sheet-bg" id="sheetBg"></div>
     <div class="sheet" role="dialog" aria-label="Escolher o CD"><div class="grab"></div><h3>Escolha o CD</h3><div class="list" id="cdList"></div></div>
+  </div>
+  <div id="volWrap">
+    <div class="sheet-bg" id="volBg"></div>
+    <div class="sheet" role="dialog" aria-label="Em aberto por CD"><div class="grab"></div><h3 id="volT">Em aberto por CD</h3><div class="list" id="volList"></div></div>
   </div>
   <section class="full" id="ped" role="dialog" aria-label="Pedidos em aberto">
     <div class="fhead"><button class="ibtn" id="pedVolta" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h3>Pedidos em aberto<span id="pedSub"></span></h3></div>
@@ -231,7 +244,7 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
   const $ = id => document.getElementById(id);
   const sb = supabase.createClient(SB_URL, SB_KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'nz-producao-auth' } });
   const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
-  const S = { cd: ls('nzc-cd') || 'ALL', rs: ls('nzc-rs') === '1', tema: ls('nzc-tema') || 'claro', dia: null, dias: {}, info: null, res: null, ab: null, abId: null, ord: 'val', q: '', lim: 80, carregando: false };
+  const S = { cd: ls('nzc-cd') || 'ALL', rs: ls('nzc-rs') === '1', tema: ls('nzc-tema') || 'claro', dia: null, dias: {}, info: null, res: null, ab: null, abId: null, ord: 'val', q: '', lim: 80, g: ls('nzc-g') || 'all', carregando: false };
   const fI = n => n == null || isNaN(n) ? '—' : Math.round(n).toLocaleString('pt-BR');
   const fP = (n, d = 1) => n == null || isNaN(n) ? '—' : (+n).toLocaleString('pt-BR', { minimumFractionDigits: d, maximumFractionDigits: d });
   const fR = n => n == null || isNaN(n) ? '—' : 'R$ ' + Math.round(n).toLocaleString('pt-BR');
@@ -318,7 +331,7 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
       const f = await sb.rpc('producao_dia_fechamentos', { p_de: de < ate ? de : ate, p_ate: ate }); if (f.error) throw f.error;
       const dias = {};
       (f.data || []).forEach(x => { (dias[x.dia] = dias[x.dia] || { fechado: true, cds: {} }).cds[x.cd] = x.dados; });
-      if (res) dias[res.dia] = { fechado: false, cds: res.cds, em: res.em };
+      if (res) dias[res.dia] = { fechado: false, cds: res.cds, seg: res.seg || null, em: res.em };
       const novo = !S.info || !info || S.info.id !== info.id;
       S.info = info; S.dias = dias; S.res = res;
       if (res && res.abertos_gz && S.abId !== info.id) { try { S.ab = await gunzipB64(res.abertos_gz); S.abId = info.id; } catch (e) { S.ab = null; } }
@@ -361,14 +374,19 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
       '</svg>' + centro + '</div>';
   }
   const comp = (cx, rot) => cx == null ? '' : '<div class="cmp"><div class="bar"><i class="a" data-w="' + (100 - cx).toFixed(1) + '"></i><i class="b" data-w="' + (+cx).toFixed(1) + '"></i></div><div class="leg"><span><b class="num">' + fP(100 - cx) + '%</b> fracionada</span><span><b class="num">' + fP(cx) + '%</b> caixa fechada</span></div>' + (rot ? '<div class="t">' + rot + '</div>' : '') + '</div>';
+  const SEGN = { all: 'Todos os clientes', g: 'Globo', n: 'Não Globo' };
+  const temSeg = dia => !!(dia && dia.seg && dia.seg.g);
+  const kDe = (dia, cd) => !dia ? null : S.g === 'all' || !temSeg(dia) ? dia.cds[cd] : dia.seg[S.g].cds[cd];
   function desenhar() {
     const box = $('main'), dia = S.dias[S.dia];
     $('mU').setAttribute('aria-pressed', !S.rs); $('mR').setAttribute('aria-pressed', S.rs);
     $('fabT').textContent = S.cd === 'ALL' ? 'Nazária · todos os CDs' : 'CD ' + S.cd;
     if (!dia) { box.innerHTML = '<div class="load">Ainda não há números para mostrar.</div>'; return; }
-    const k = dia.cds[S.cd], ehHoje = S.dia === hoje();
-    let html = '<div class="where"><h2>' + (S.cd === 'ALL' ? 'Nazária' : esc(S.cd)) + '<span>' + (S.cd === 'ALL' ? 'Todos os CDs · ' : 'CD · ') + (ehHoje ? 'hoje, ' : '') + fD(S.dia) + ' ' + wd(S.dia) + '</span></h2>' +
+    const k = kDe(dia, S.cd), ehHoje = S.dia === hoje();
+    document.querySelectorAll('#segG button').forEach(b => b.setAttribute('aria-pressed', b.dataset.g === S.g));
+    let html = '<div class="where"><h2>' + (S.cd === 'ALL' ? 'Nazária' : esc(S.cd)) + '<span>' + (S.g !== 'all' ? SEGN[S.g] + ' · ' : '') + (S.cd === 'ALL' ? 'Todos os CDs · ' : 'CD · ') + (ehHoje ? 'hoje, ' : '') + fD(S.dia) + ' ' + wd(S.dia) + '</span></h2>' +
       (dia.fechado ? '<span class="live f"><i></i>Dia fechado</span>' : '<span class="live"><i></i>Ao vivo</span>') + '</div>';
+    if (S.g !== 'all' && !temSeg(dia)) html += '<div class="aviso">Globo e Não Globo ficam disponíveis para o dia em andamento. Neste dia fechado, os números são de todos os clientes.</div>';
     if (!S.res) html += '<div class="aviso">Os números de hoje aparecem aqui logo depois do próximo envio da planilha pelo painel do computador. Abaixo, o último dia fechado.</div>';
     if (!k) { box.innerHTML = html + '<div class="load">Sem pedidos deste CD no dia.</div>'; montarLista(); return; }
     const rs = S.rs, V = (u, r) => rs ? '<span class="rs">R$</span>' + N(r) : N(u) + '<small>unid.</small>';
@@ -385,14 +403,14 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
     // em aberto
     const pAb = (rs ? k.demR : k.dem) ? (rs ? k.aProdR / k.demR : k.aProd / k.dem) * 100 : null;
     const cxAb = k.sdCx != null ? k.sdCx : k.cxAb;
-    html += '<section class="card"><div class="lab"><span class="dot o"></span>Total em aberto</div><div class="val">' + V(k.aProd, k.aProdR) + '</div>' +
+    html += '<section class="card tap" id="cardAb" role="button" tabindex="0"><span class="mais">Ver por CD ›</span><div class="lab"><span class="dot o"></span>Total em aberto</div><div class="val">' + V(k.aProd, k.aProdR) + '</div>' +
       '<div class="sub">' + (k.aProdPed != null ? '<b class="num">' + fI(k.aProdPed) + '</b> pedidos a produzir' : 'a produzir') + (pAb != null ? ' · ' + fP(pAb) + '% da demanda' : '') + '</div>' +
       (k.sd != null ? '<div class="saldo"><div><div class="l">Saldo a produzir</div><div class="v">' + N(k.sd) + '<small>unid.</small></div></div></div>' : '') +
       comp(cxAb, k.sdCx != null ? 'Composição do saldo a produzir' : 'Composição dos pedidos em aberto') + '</section>';
     // faturado
     html += '<section class="card"><div class="lab"><span class="dot"></span>Total faturado</div><div class="val">' + V(k.fat, k.fatR) + '</div>' +
       '<div class="sub">' + (k.fatPed != null ? '<b class="num">' + fI(k.fatPed) + '</b> pedidos faturados' : 'faturado no dia') + '</div>' +
-      '<div class="grid2"><div class="mini"><div class="k">Produtividade</div><div class="v num">' + (k.prodHC != null ? fI(k.prodHC) + ' <small style="font-size:11px;color:var(--muted)">unid./HC</small>' : '—') + '</div></div><div class="mini"><div class="k">Cortes</div><div class="v num">' + (k.cortes != null ? fI(k.cortes) + ' <small style="font-size:11px;color:var(--muted)">unid.</small>' : '—') + '</div></div></div></section>';
+      '<div class="grid2"><div class="mini"><div class="k">Produtividade</div><div class="v num">' + (k.prodHC != null && S.g === 'all' ? fI(k.prodHC) + ' <small style="font-size:11px;color:var(--muted)">unid./HC</small>' : '—') + '</div></div><div class="mini"><div class="k">Cortes</div><div class="v num">' + (k.cortes != null ? fI(k.cortes) + ' <small style="font-size:11px;color:var(--muted)">unid.</small>' : '—') + '</div></div></div></section>';
     // pedidos em aberto
     if (!dia.fechado && S.ab) {
       const ped = pedidosDoCd();
@@ -403,27 +421,44 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
     }
     box.innerHTML = html; animar(box); montarLista();
     const vp = $('verPed'); if (vp) vp.onclick = abrirPedidos;
+    const ca = $('cardAb'); if (ca) ca.onclick = abrirVol;
   }
-  const pedidosDoCd = () => (S.ab || []).filter(p => S.cd === 'ALL' || p[1] === S.cd);
+  const pedidosDoCd = () => (S.ab || []).filter(p => (S.cd === 'ALL' || p[1] === S.cd) && (S.g === 'all' || (S.g === 'g') === (p[9] === 1)));
   const linhaPed = p => { const [n, cd, lib, cli, un, val, s, sd] = p, hh = (lib || '').slice(6), dd = (lib || '').slice(0, 5);
     return '<div class="prow"><div class="h num">' + esc(hh || '—') + '<small>' + esc(dd) + '</small></div><div class="c"><div class="top"><b>' + esc(cli) + '</b><b class="v num">' + fR(val) + '</b></div>' +
       '<div class="mid"><span>' + esc(cd) + ' · nº ' + n + '</span><span class="num">' + fI(un) + ' unid.' + (sd != null && sd !== un ? ' · saldo ' + fI(sd) : '') + '</span></div>' +
       '<div class="mid"><span><span class="stp" style="margin-left:0">' + String(s).padStart(2, '0') + ' · ' + (ST[s] || '') + '</span></span></div></div></div>'; };
   function montarLista() {
     const dia = S.dias[S.dia]; if (!dia) return;
-    const ops = ['ALL'].concat(CDS.filter(c => dia.cds[c]));
+    const ops = ['ALL'].concat(CDS.filter(c => { const k = kDe(dia, c); return k && (k.dem || k.aProd); }));
     $('cdList').innerHTML = ops.map(c => {
-      const k = dia.cds[c] || {}, [, , cor] = st(k.ns);
+      const k = kDe(dia, c) || {}, [, , cor] = st(k.ns);
       return '<button class="opt" data-cd="' + esc(c) + '" aria-pressed="' + (c === S.cd) + '"><span class="n">' + (c === 'ALL' ? 'Nazária (todos)' : esc(c)) + '</span><span class="d num">' + (S.rs ? fRc(k.demR) : fI(k.dem) + ' unid.') + '</span><span class="s num" style="color:' + cor + '">' + fP(k.ns) + '%</span></button>';
     }).join('');
   }
+  /* ---------- em aberto por CD ---------- */
+  function abrirVol() {
+    const dia = S.dias[S.dia]; if (!dia) return;
+    const lin = CDS.map(c => [c, kDe(dia, c)]).filter(([, k]) => k && (k.aProd || k.aProdR)).sort((a, b) => (S.rs ? b[1].aProdR - a[1].aProdR : b[1].aProd - a[1].aProd));
+    const T = kDe(dia, 'ALL') || {}, tot = S.rs ? T.aProdR : T.aProd, mx = Math.max(1, ...lin.map(([, k]) => S.rs ? k.aProdR : k.aProd));
+    $('volT').textContent = 'Em aberto por CD · ' + (S.rs ? fRc(tot) : fI(tot) + ' unid.') + (S.g !== 'all' ? ' · ' + SEGN[S.g] : '');
+    $('volList').innerHTML = (lin.length ? lin.map(([c, k]) => { const v = S.rs ? k.aProdR : k.aProd;
+      return '<button class="vol" data-cd="' + esc(c) + '" aria-pressed="' + (c === S.cd) + '"><span class="n">' + esc(c) + '</span><span class="v num">' + (S.rs ? fR(v) : fI(v) + ' unid.') + '</span>' +
+        '<span class="s num">' + fI(k.aProdPed) + (k.aProdPed === 1 ? ' pedido' : ' pedidos') + (tot ? ' · ' + fP(v / tot * 100) + '% do total' : '') + '</span><span class="s2 num">' + (k.sd != null ? 'saldo ' + fI(k.sd) : '') + '</span>' +
+        '<span class="b"><i data-w="' + (v / mx * 100).toFixed(1) + '"></i></span></button>'; }).join('') : '<div class="load" style="padding:30px 0">Nenhum CD com volume em aberto.</div>');
+    $('volWrap').classList.add('open'); animar($('volList'));
+  }
+  $('volBg').onclick = () => $('volWrap').classList.remove('open');
+  $('volList').onclick = e => { const b = e.target.closest('.vol'); if (!b) return; S.cd = b.dataset.cd; ls('nzc-cd', S.cd); $('volWrap').classList.remove('open'); desenhar(); scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('segG').onclick = e => { const b = e.target.closest('button[data-g]'); if (!b) return; S.g = b.dataset.g; ls('nzc-g', S.g); desenhar(); };
+
   /* ---------- pedidos em aberto (tela cheia) ---------- */
   function listarPedidos() {
     const q = S.q.trim().toLowerCase();
     let l = pedidosDoCd().filter(p => !q || String(p[0]).includes(q) || String(p[3]).toLowerCase().includes(q));
     l = l.slice().sort(S.ord === 'hora' ? (a, b) => String(a[2]).localeCompare(String(b[2])) : (a, b) => b[5] - a[5]);
     const tot = l.reduce((t, p) => (t.u += p[4], t.v += p[5], t), { u: 0, v: 0 });
-    $('pedSub').textContent = (S.cd === 'ALL' ? 'Todos os CDs' : S.cd) + ' · status 01 a 04, todos os dias';
+    $('pedSub').textContent = (S.cd === 'ALL' ? 'Todos os CDs' : S.cd) + (S.g !== 'all' ? ' · ' + SEGN[S.g] : '') + ' · status 01 a 04';
     $('oVal').setAttribute('aria-pressed', S.ord === 'val'); $('oHora').setAttribute('aria-pressed', S.ord === 'hora');
     $('pedList').innerHTML = '<div class="fsum num">' + fI(l.length) + ' pedidos · ' + fI(tot.u) + ' unid. · ' + fR(tot.v) + '</div>' + l.slice(0, S.lim).map(linhaPed).join('') +
       (l.length > S.lim ? '<button class="btnw" id="pedMais">Mostrar mais ' + Math.min(80, l.length - S.lim) + ' de ' + fI(l.length - S.lim) + '</button>' : '');
@@ -444,7 +479,7 @@ main{padding:4px 16px calc(100px + env(safe-area-inset-bottom))}
   $('cdList').onclick = e => { const b = e.target.closest('.opt'); if (!b) return; S.cd = b.dataset.cd; ls('nzc-cd', S.cd); abrir(false); desenhar(); scrollTo({ top: 0, behavior: 'smooth' }); };
   $('mU').onclick = () => { S.rs = false; ls('nzc-rs', '0'); desenhar(); };
   $('mR').onclick = () => { S.rs = true; ls('nzc-rs', '1'); desenhar(); };
-  $('selDia').onchange = e => { S.dia = e.target.value; if (!S.dias[S.dia].cds[S.cd]) S.cd = 'ALL'; desenhar(); };
+  $('selDia').onchange = e => { S.dia = e.target.value; if (!kDe(S.dias[S.dia], S.cd)) S.cd = 'ALL'; desenhar(); };
   $('btnRef').onclick = () => carregar(false);
   $('btnMenu').onclick = e => { e.stopPropagation(); $('menu').hidden = !$('menu').hidden; };
   document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#menu')) $('menu').hidden = true; });

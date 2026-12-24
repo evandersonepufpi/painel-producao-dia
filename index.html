@@ -4098,7 +4098,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 (function () {
   'use strict';
   const SB_URL = 'https://yiukvmkdwuyljnrukxku.supabase.co';
-  const VERSAO = '20261224182756';
+  const VERSAO = '20261224184117';
   const SB_KEY = 'sb_publishable_SMAoA-tOPrqcmXa42jaDwg_czlPN5nQ'; // chave publicável: sozinha não dá acesso a nada
   const PARTE = 900000;           // tamanho de cada parte enviada (múltiplo de 4)
   const MIN_AUTO = 5 * 60e3;      // envio automático no máximo a cada 30 min (o botão de atualizar envia na hora)
@@ -4255,7 +4255,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (document.getElementById('rzFrame') || CEL.matches) applyTheme('light'); // Painel Diretoria e celular: tema claro
     if (window.rzBoot) window.rzBoot();
     updateSrcInfo();
-    if (PERFIL.pode_atualizar) { initServer().then(ok => { if (!ok) restoreFolder(); }); setTimeout(fecharDias, 4000); }
+    if (PERFIL.pode_atualizar) { initServer().then(ok => { if (!ok) restoreFolder(); }); setTimeout(fecharDias, 4000); setTimeout(completarResumo, 6000); }
+  }
+  const temResumo = e => !!(e && e.meta && e.meta.resumo && e.meta.resumo.cds && e.meta.resumo.abertos_gz);
+  let resumoTentado = 0;
+  async function completarResumo() { // base online sem o resumo do app de celular: quem atualiza calcula e grava, sem reenviar a base
+    if (!PERFIL.pode_atualizar || !ENVIO || temResumo(ENVIO) || SNAP || publishing || busy || resumoTentado === ENVIO.id) return;
+    resumoTentado = ENVIO.id;
+    try {
+      const resumo = snapResumo(); if (!resumo) return;
+      const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab));
+      const r = await sb.rpc('producao_dia_salvar_resumo', { p_envio: ENVIO.id, p_resumo: resumo });
+      if (r.error) throw r.error;
+      ENVIO.meta = Object.assign({}, ENVIO.meta, { resumo });
+      toast('App de celular atualizado com os números de ' + resumo.dia.slice(8, 10) + '/' + resumo.dia.slice(5, 7) + '.');
+    } catch (e) { console.warn('resumo do celular', e); }
   }
   function aplicarNova(seed) { // nova base chegou enquanto o painel está aberto
     delete seed.congelado; delete seed.filtros; completar(seed);
@@ -4267,7 +4281,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
   async function puxarNova(info) {
     const seed = await baixar(info, false);
     ENVIO = info; NOVO = null; lastDown = Date.now(); idb.set('online', { id: info.id, seed }).catch(() => { });
-    aplicarNova(seed);
+    aplicarNova(seed); setTimeout(completarResumo, 3000);
     toast('Painel atualizado com a base enviada às ' + fDT(Date.parse(info.criado_em)).slice(-5) + '.');
   }
   async function poll(manual) {
@@ -4309,7 +4323,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return ok;
   };
   function agendarEnvio(manual) {
-    if (assinatura() === (ENVIO && ENVIO.meta && ENVIO.meta.sig)) { if (manual) toast('A planilha não mudou desde o último envio: o link já está atualizado.'); return; }
+    if (assinatura() === (ENVIO && ENVIO.meta && ENVIO.meta.sig) && temResumo(ENVIO)) { if (manual) toast('A planilha não mudou desde o último envio: o link já está atualizado.'); return; }
     clearTimeout(pubTimer);
     const falta = MIN_AUTO - (Date.now() - lastPub);
     if (manual || falta <= 0) enviar();
@@ -4327,7 +4341,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     try {
       const sig = assinatura();
       let resumo = null; try { resumo = snapResumo(); } catch (e) { console.warn('resumo', e); }
-      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); } catch (e) { console.warn('abertos', e); } }
+      if (resumo) { try { const ab = abertosResumo(resumo.dia, resumo.cds, resumo.seg); if (ab) resumo.abertos_gz = await gzipB64(JSON.stringify(ab)); } catch (e) { console.warn('abertos', e); } }
       const payload = Object.assign({}, DS, { recHist: REC_HIST, feira: feiraExport(), salvoEm: Date.now() });
       delete payload.congelado; delete payload.filtros;
       const txt = JSON.stringify(payload);
@@ -4677,15 +4691,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     if (!DS || SNAP || !DS.rows || !DS.rows.length) return null;
     const ks = ['dias', 'grupos', 'canal', 'status', 'mode', 'globo', 'tr', 'feira', 'pres', 'bk', 'card', 'allDias'];
     const sv = {}; ks.forEach(k => { sv[k] = F[k] instanceof Set ? new Set(F[k]) : F[k]; });
-    const sG = G, sV = VIEW, dia = defDay(DS), out = { dia, cds: {}, em: Date.now() };
+    const sG = G, sV = VIEW, dia = defDay(DS), out = { dia, cds: {}, seg: { g: { cds: {} }, n: { cds: {} } }, em: Date.now() };
     const presentes = new Set((DS.cds || []).map(c => c.cd));
     try {
       if (VIEW !== 'prod') $('#vProd').click();
-      ['ALL'].concat(ACU_CDS.filter(c => presentes.has(c))).forEach(cd => {
-        F.grupos = new Set(cd === 'ALL' ? [] : [cd]); F.mode = 'cd';
-        F.canal = F.status = F.globo = F.tr = F.feira = F.pres = F.bk = F.card = null;
-        F.dias = new Set([dia]); F.allDias = false; G = 'up'; render();
-        const k = lerKpisCd(); if (k.dem != null) out.cds[cd] = k;
+      [[null, out.cds], ['g', out.seg.g.cds], ['n', out.seg.n.cds]].forEach(([gl, alvo]) => {
+        ['ALL'].concat(ACU_CDS.filter(c => presentes.has(c))).forEach(cd => {
+          F.grupos = new Set(cd === 'ALL' ? [] : [cd]); F.mode = 'cd';
+          F.canal = F.status = F.tr = F.feira = F.pres = F.bk = F.card = null; F.globo = gl;
+          F.dias = new Set([dia]); F.allDias = false; G = 'up'; render();
+          const k = lerKpisCd(); if (k.dem != null) alvo[cd] = k;
+        });
       });
     } finally {
       ks.forEach(k => { F[k] = sv[k]; }); G = sG;
@@ -4694,18 +4710,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
     return out.cds.ALL ? out : null;
   }
   /* pedidos em aberto do dia (status 01 a 04) e composição caixa fechada × fracionada por CD, para o app de celular */
-  function abertosResumo(dia, cds) {
+  function abertosResumo(dia, cds, seg) {
     const D = DS, di = D.dias.indexOf(dia); if (di < 0) return null;
     const CP = typeof compByPed === 'function' ? compByPed() : null, cmp = {}, lista = [];
-    const soma = (k, a, open) => { const t = cmp[k] || (cmp[k] = { dq: 0, dc: 0, aq: 0, ac: 0 }); t.dq += a[0]; t.dc += a[1]; if (open) { t.aq += a[0]; t.ac += a[1]; } };
+    const T = k => cmp[k] || (cmp[k] = { dq: 0, dc: 0, aq: 0, ac: 0 });
     for (const r of D.rows) {
       const open = r[4] >= 1 && r[4] <= 4; // a produzir = status 01 a 04, de qualquer dia (como no card do painel)
       if (!open && (r[1] !== di || r[4] === 99)) continue;
-      const cd = (EMP[r[2]] && EMP[r[2]].cd) || '', a = CP && CP.get(r[0]), doDia = r[1] === di && r[4] !== 99;
-      if (a && a[0] > 0) { if (doDia) { soma('ALL', a, false); soma(cd, a, false); } if (open) { const t1 = cmp.ALL || (cmp.ALL = { dq: 0, dc: 0, aq: 0, ac: 0 }), t2 = cmp[cd] || (cmp[cd] = { dq: 0, dc: 0, aq: 0, ac: 0 }); t1.aq += a[0]; t1.ac += a[1]; t2.aq += a[0]; t2.ac += a[1]; } }
-      if (open) lista.push([r[0], cd, fLibG(r[14]), D.clientes[r[13]] || '', r[6], Math.round(r[8] * 100) / 100, r[4], saldoPed(r), a && a[0] > 0 ? Math.round(a[1] / a[0] * 1000) / 10 : null]);
+      const cd = (EMP[r[2]] && EMP[r[2]].cd) || '', a = CP && CP.get(r[0]), doDia = r[1] === di && r[4] !== 99, gl = r[15] === 1 ? 'g' : 'n';
+      if (a && a[0] > 0) [['', 'ALL'], ['', cd], [gl, 'ALL'], [gl, cd]].forEach(([sg, c]) => { const t = T(sg + '|' + c); if (doDia) { t.dq += a[0]; t.dc += a[1]; } if (open) { t.aq += a[0]; t.ac += a[1]; } });
+      if (open) lista.push([r[0], cd, fLibG(r[14]), D.clientes[r[13]] || '', r[6], Math.round(r[8] * 100) / 100, r[4], saldoPed(r), a && a[0] > 0 ? Math.round(a[1] / a[0] * 1000) / 10 : null, gl === 'g' ? 1 : 0]);
     }
-    Object.keys(cmp).forEach(k => { const t = cmp[k], c = cds[k]; if (!c) return; c.cxDem = t.dq ? Math.round(t.dc / t.dq * 1000) / 10 : null; c.cxAb = t.aq ? Math.round(t.ac / t.aq * 1000) / 10 : null; });
+    Object.keys(cmp).forEach(key => {
+      const [sg, c] = key.split('|'), t = cmp[key], alvo = sg ? seg && seg[sg] && seg[sg].cds : cds, k = alvo && alvo[c]; if (!k) return;
+      k.cxDem = t.dq ? Math.round(t.dc / t.dq * 1000) / 10 : null; k.cxAb = t.aq ? Math.round(t.ac / t.aq * 1000) / 10 : null;
+    });
     lista.sort((x, y) => y[5] - x[5]);
     return lista;
   }
